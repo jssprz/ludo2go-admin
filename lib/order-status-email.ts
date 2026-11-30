@@ -1,8 +1,9 @@
 import 'server-only';
-import { createHash, randomBytes } from 'node:crypto';
 import { Resend } from 'resend';
 import { prisma } from '@jssprz/ludo2go-database';
 import { renderEmailTemplate } from './email-template-rendering';
+import { createOrderAccessLink, revokeOrderAccessToken } from './order-access-link';
+import { CUSTOMER_EMAIL_SENDER_NAME, customerTemplateSender, loadCustomerEmailTemplate } from './customer-email-template';
 import type { FulfillmentMethod, OrderItemCancellationReason, OrderStatus } from '@prisma/client';
 
 type OrderEmailItem = {
@@ -102,40 +103,12 @@ function formatCurrency(amount: number, currency: string): string {
   }).format(amount);
 }
 
-export const ORDER_EMAIL_SENDER_NAME = 'Jobys - Juegos de Mesa';
+export const ORDER_EMAIL_SENDER_NAME = CUSTOMER_EMAIL_SENDER_NAME;
 
 /** Adds the store display name unless the configured sender already has one ("Name <addr>"). */
 export function orderEmailSender(configured: string | undefined): string {
   const address = configured?.trim() || 'no-reply@jobys.cl';
   return address.includes('<') ? address : `${ORDER_EMAIL_SENDER_NAME} <${address}>`;
-}
-
-type OrderStatusTemplate = {
-  subjectTemplate: string;
-  htmlTemplate: string;
-  textTemplate: string | null;
-  fromName: string | null;
-  fromEmail: string | null;
-  replyToEmail: string | null;
-};
-
-/** Returns null when the template is absent or unreadable so the built-in email is still sent. */
-async function loadOrderStatusTemplate(): Promise<OrderStatusTemplate | null> {
-  try {
-    return await prisma.emailTemplate.findUnique({
-      where: { key_locale: { key: 'order_status_update', locale: 'es-CL' } },
-    });
-  } catch {
-    console.error('Order status email template unavailable; using built-in content.');
-    return null;
-  }
-}
-
-/** The configured RESEND_FROM_EMAIL stays authoritative unless the template sets its own sender address. */
-function templateSender(template: OrderStatusTemplate, configured: string | undefined): string {
-  const address = configured?.trim() || 'no-reply@jobys.cl';
-  if (!template.fromEmail && address.includes('<')) return address;
-  return `${template.fromName?.trim() || ORDER_EMAIL_SENDER_NAME} <${template.fromEmail || address}>`;
 }
 
 export async function sendOrderStatusNotification({
@@ -205,7 +178,7 @@ export async function sendOrderStatusNotification({
     `© ${new Date().getFullYear()} Jobys. Todos los derechos reservados.`,
   ];
 
-  const template = await loadOrderStatusTemplate();
+  const template = await loadCustomerEmailTemplate('order_status_update');
   let tokenRecordId: string | undefined;
   try {
     const order = await prisma.order.findUnique({
@@ -216,22 +189,9 @@ export async function sendOrderStatusNotification({
       console.error('Order status email not sent: stored customer email unavailable.');
       return;
     }
-    const token = randomBytes(32).toString('hex');
-    const hash = createHash('sha256').update(token).digest('hex');
-    const url = new URL(`/api/orders/${order.id}/access`, 'https://jobys.cl');
-    url.searchParams.set('token', token);
-    const orderUrl = url.toString();
-    const record = await prisma.emailVerificationToken.create({
-      data: {
-        token: `order_access_${order.id}_${hash}`,
-        customerId: order.customerId,
-        email: order.customer.email,
-        expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
-        used: false,
-      },
-      select: { id: true },
-    });
-    tokenRecordId = record.id;
+    const access = await createOrderAccessLink({ id: order.id, customerId: order.customerId, email: order.customer.email });
+    const orderUrl = access.url;
+    tokenRecordId = access.tokenId;
     let stored: ReturnType<typeof renderEmailTemplate> | null = null;
     if (template) {
       try {
@@ -253,7 +213,7 @@ export async function sendOrderStatusNotification({
     }
     const { error } = await resend.emails.send({
       from: stored && template
-        ? templateSender(template, process.env.RESEND_FROM_EMAIL)
+        ? customerTemplateSender(template, process.env.RESEND_FROM_EMAIL)
         : orderEmailSender(process.env.RESEND_FROM_EMAIL),
       to: [order.customer.email],
       ...(stored && template?.replyToEmail ? { replyTo: template.replyToEmail } : {}),
@@ -309,15 +269,6 @@ export async function sendOrderStatusNotification({
   } catch {
     // Provider/database errors can contain the message payload or access URL.
     console.error('Order status email failed.');
-    if (tokenRecordId) {
-      try {
-        await prisma.emailVerificationToken.update({
-          where: { id: tokenRecordId },
-          data: { used: true, usedAt: new Date() },
-        });
-      } catch {
-        console.error('Failed to revoke the new order email access token.');
-      }
-    }
+    if (tokenRecordId) await revokeOrderAccessToken(tokenRecordId);
   }
 }

@@ -58,6 +58,22 @@ customer ID and email. Only its SHA-256 hash is stored (with the `order_access_{
 Sending failures revoke only the newly created token; previous email links remain valid.
 Tokens and access URLs must not be logged.
 Deploy the storefront access endpoint **before** deploying this admin email change.
+
+The order detail page (Customer card) can also send two manual customer emails, with
+a confirmation step and an optional preview to the signed-in admin's own address:
+
+- **Recordatorio de compra** (`abandoned_cart_reminder`, pending orders only): lists the
+  order's current products and sets `cartUrl` to a new signed order-access link (same
+  token rules as above). Previews use a non-working `token=VISTA_PREVIA` link.
+- **Solicitar reseñas** (`product_review_request`, delivered orders only): one item per
+  current variant with `reviewUrl` =
+  `{STOREFRONT_BASE_URL or https://jobys.cl}/juegos/{slug}?variantSKU={sku}#reviews`.
+  The storefront must provide the `#reviews` anchor.
+
+Both render the stored `es-CL` template (`firstName`, `orderNumber`, `year`, `items[]`
+with `name` and `productUrl`/`reviewUrl`, plus `cartUrl`) and fall back to built-in
+content if it is missing or invalid. Fully cancelled lines are excluded. Sends are not
+logged, so the page does not warn about repeated sends.
 That endpoint handles login-free order access and the access-request form for invalid/expired links.
 No database migration is required.
 

@@ -20,6 +20,7 @@ import { readDeliveryProofs, readDeliveryRecipient } from '@/lib/delivery-proof'
 import { paymentCommission } from '@/lib/payment-commissions';
 import { getOrderProfits } from '@/lib/order-profit-data';
 import { PickupCoordinationButton } from './pickup-coordination-button';
+import { CustomerEmailButton } from './customer-email-button';
 
 type PageProps = {
   params: Promise<{
@@ -360,6 +361,12 @@ export default async function OrderDetailPage({ params }: PageProps) {
                 <p className="text-sm text-muted-foreground">{order.customer.phone}</p>
               )}
             </div>
+            {order.status === 'pending' && (
+              <CustomerEmailButton kind="abandoned_cart_reminder" orderId={order.id} email={order.customer?.email?.trim() || null} />
+            )}
+            {order.status === 'delivered' && (
+              <CustomerEmailButton kind="product_review_request" orderId={order.id} email={order.customer?.email?.trim() || null} />
+            )}
           </CardContent>
         </Card>
 
