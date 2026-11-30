@@ -89,8 +89,12 @@ resolved with that service/network administrator before importing.
 ### Customer email templates
 
 Open **Content > Email templates** (`/email-templates`) to create, edit, search,
-delete and preview the 11 customer-facing email types shared with the storefront.
-Internal admin notifications and reports are excluded. The shared database must
+delete and preview customer-facing emails shared with the storefront. The
+HTML, text and sample JSON use a CodeMirror editor and the preview refreshes
+automatically (desktop/mobile width, HTML/text/subject tabs). The key is a
+free-form lowercase slug (e.g. `product_feedback_request`) that senders use to
+load the template; the name is only a human label. Internal admin notifications
+and reports do not belong in this table. The shared database must
 include the `EmailTemplate` migration and the generated Prisma client.
 
 Records are unique by email type and canonical locale (for example `es-CL`).

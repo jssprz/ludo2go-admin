@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+/** Keys the senders use today; the key field itself is a free-form slug. */
 export const CUSTOMER_EMAIL_KEYS = [
   'email_verification',
   'account_activated',
@@ -26,7 +27,10 @@ const optionalEmail = z
 
 export const emailTemplateSchema = z
   .object({
-    key: z.enum(CUSTOMER_EMAIL_KEYS),
+    key: z
+      .string()
+      .trim()
+      .regex(/^[a-z][a-z0-9_]{1,63}$/, 'Invalid key'),
     locale: z
       .string()
       .trim()

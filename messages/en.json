@@ -6,7 +6,7 @@
     "new": "New template",
     "reload": "Reload",
     "name": "Name",
-    "key": "Email type",
+    "key": "Template key",
     "locale": "Locale",
     "description": "Description",
     "fromName": "Sender name (optional)",
@@ -42,7 +42,19 @@
     "conflict": "The template was changed or removed by another operator. Reload before saving or deleting again.",
     "not_found": "This template no longer exists.",
     "migration_required": "The email template table is unavailable. Apply the shared database migration.",
-    "request_failed": "Could not load, save or preview templates. Try again."
+    "request_failed": "Could not load, save or preview templates. Try again.",
+    "keyHint": "Lowercase slug (letters, digits, underscores) that senders use to find the template, e.g. product_feedback_request. It is combined with the locale and cannot be duplicated.",
+    "knownKeys": "Keys used by senders today",
+    "livePreview": "Live preview",
+    "previewing": "Updating preview…",
+    "previewSubject": "Subject",
+    "previewHtml": "HTML",
+    "previewText": "Text",
+    "desktop": "Desktop",
+    "mobile": "Mobile",
+    "refresh": "Refresh preview",
+    "previewError": "Preview unavailable:",
+    "sampleVariables": "Available variables come from the sample JSON."
   },
   "supplierIntegration": {
     "title": "Integration",
@@ -1222,7 +1234,10 @@
       "lineTotal": "Total: {value}",
       "unknownPrice": "Not available",
       "limited": "Only the first 200 carts and 2,000 items are shown.",
-      "statuses": { "active": "Active cart", "abandoned": "Abandoned cart" }
+      "statuses": {
+        "active": "Active cart",
+        "abandoned": "Abandoned cart"
+      }
     },
     "customers": "Customers",
     "visitors": "Anonymous visitors",

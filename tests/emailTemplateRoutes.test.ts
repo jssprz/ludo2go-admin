@@ -64,18 +64,15 @@ test('rejects cross-origin writes and internal report types', async () => {
     (await POST(request('POST', input, 'https://other.example.com'))).status
   ).toBe(403);
   expect(
-    (await POST(request('POST', { ...input, key: 'cart_abandonment_report' })))
+    (await POST(request('POST', { ...input, key: 'Bad Key!' })))
       .status
   ).toBe(400);
   expect(mocks.create).not.toHaveBeenCalled();
 });
 
-test('lists only customer types and saves templates without sending emails', async () => {
+test('lists and saves templates without sending emails', async () => {
   mocks.findMany.mockResolvedValue([]);
   expect(await (await GET(request('GET'))).json()).toEqual({ templates: [] });
-  expect(mocks.findMany.mock.calls[0][0].where.key.in).not.toContain(
-    'weekly_analytics_report'
-  );
   mocks.create.mockResolvedValue({ ...input, id, updatedAt });
   expect((await POST(request('POST', input))).status).toBe(201);
   expect(mocks.create).toHaveBeenCalledWith({ data: input });
@@ -115,9 +112,6 @@ test('updates and deletes only matching revisions within customer scope', async 
   mocks.deleteMany.mockResolvedValue({ count: 1 });
   expect((await DELETE(request('DELETE', { updatedAt }), context)).status).toBe(
     200
-  );
-  expect(mocks.deleteMany.mock.calls[0][0].where.key.in).not.toContain(
-    'weekly_analytics_report'
   );
 });
 

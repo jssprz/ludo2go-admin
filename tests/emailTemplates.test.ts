@@ -7,7 +7,7 @@ import {
 
 const template = { ...newEmailTemplate, name: 'Welcome' };
 
-test('validates customer-only keys, canonical locales and nullable sender fields', () => {
+test('validates slug keys, canonical locales and nullable sender fields', () => {
   expect(
     emailTemplateSchema.parse({
       ...template,
@@ -16,8 +16,12 @@ test('validates customer-only keys, canonical locales and nullable sender fields
       textTemplate: ''
     })
   ).toMatchObject({ locale: 'es-CL', fromEmail: null, textTemplate: null });
+  expect(
+    emailTemplateSchema.safeParse({ ...template, key: 'product_feedback_request' }).success
+  ).toBe(true);
   for (const change of [
-    { key: 'weekly_analytics_report' },
+    { key: 'Weekly Report' },
+    { key: '1_starts_with_digit' },
     { locale: 'not_a_locale' },
     { fromEmail: 'bad-address' },
     { fromName: 'Name\r\nBCC: other' },
@@ -85,7 +89,7 @@ test('isolates active HTML and preserves inline email styling', () => {
   });
   expect(result.html).not.toMatch(/<script|<iframe|onclick=|href=/);
   expect(result.html).toContain('style="color:red;padding:20px"');
-  expect(result.html).toContain("img-src 'none'");
+  expect(result.html).toContain("img-src https:");
   expect(result.text).toBeNull();
 });
 

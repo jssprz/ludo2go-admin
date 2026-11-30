@@ -186,7 +186,7 @@ export function renderEmailTemplatePreview(input: unknown) {
   });
   return {
     subject,
-    html: `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'"></head><body>${html}</body></html>`,
+    html: `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https:; base-uri 'none'; form-action 'none'"></head><body>${html}</body></html>`,
     text: template.textTemplate
       ? renderSource(template.textTemplate, sample, true)
       : null

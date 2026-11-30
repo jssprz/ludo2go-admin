@@ -1,7 +1,6 @@
 import { prisma } from '@jssprz/ludo2go-database';
 import { z } from 'zod';
 import {
-  CUSTOMER_EMAIL_KEYS,
   emailTemplateUpdateSchema
 } from '@/lib/email-templates';
 import { validateEmailTemplateSyntax } from '@/lib/email-template-rendering';
@@ -34,7 +33,6 @@ export async function PUT(request: Request, { params }: Context) {
       const result = await tx.emailTemplate.updateMany({
         where: {
           id,
-          key: { in: [...CUSTOMER_EMAIL_KEYS] },
           updatedAt: new Date(updatedAt)
         },
         data: { ...data, updatedAt: nextRevision }
@@ -66,7 +64,6 @@ export async function DELETE(request: Request, { params }: Context) {
     const result = await prisma.emailTemplate.deleteMany({
       where: {
         id,
-        key: { in: [...CUSTOMER_EMAIL_KEYS] },
         updatedAt: new Date(updatedAt)
       }
     });

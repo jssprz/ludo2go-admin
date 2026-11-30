@@ -1,6 +1,5 @@
 import { prisma } from '@jssprz/ludo2go-database';
 import {
-  CUSTOMER_EMAIL_KEYS,
   emailTemplateSchema
 } from '@/lib/email-templates';
 import { validateEmailTemplateSyntax } from '@/lib/email-template-rendering';
@@ -19,7 +18,6 @@ export async function GET(request: Request) {
   if (denied) return denied;
   try {
     const templates = await prisma.emailTemplate.findMany({
-      where: { key: { in: [...CUSTOMER_EMAIL_KEYS] } },
       orderBy: [{ key: 'asc' }, { locale: 'asc' }]
     });
     return emailTemplateResponse({ templates });
