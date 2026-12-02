@@ -3,8 +3,9 @@ import { Button } from '@/components/ui/button';
 import { Package, ShoppingCart, Users, PlusCircle, LineChart } from 'lucide-react';
 import Link from 'next/link';
 import { prisma } from '@jssprz/ludo2go-database';
-import { OrderStatus, EventType, DeviceType } from '@prisma/client';
+import { OrderStatus } from '@prisma/client';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { getDashboardStats } from '@/lib/dashboard-stats';
 
 const formatPrice = (price: number, locale: string) => {
   return new Intl.NumberFormat(locale, {
@@ -14,24 +15,6 @@ const formatPrice = (price: number, locale: string) => {
   }).format(price)
 }
 
-
-function getUtmSourceFromProperties(properties: unknown): string | null {
-  if (!properties || typeof properties !== 'object') return null;
-
-  const props = properties as {
-    utm?: {
-      first?: { source?: string | null };
-      last?: { source?: string | null };
-      source?: string | null;
-    };
-  };
-
-  const source = props.utm?.last?.source ?? props.utm?.first?.source ?? props.utm?.source;
-  if (!source || typeof source !== 'string') return null;
-
-  const normalized = source.trim().toLowerCase();
-  return normalized.length > 0 ? normalized : null;
-}
 
 export default async function AdminHomePage() {
   const t = await getTranslations('dashboard');
@@ -72,62 +55,35 @@ export default async function AdminHomePage() {
     prisma.order.count({ where: { status: OrderStatus.cancelled } }),
   ]);
 
-  // get averages
-  let variants = (await prisma.productVariant.findMany({ include: { prices: true }, where: { prices: { some: {} } } }))
-  let avgVariantPrice = variants.length ? variants.map((v) => v.prices[0].amount).reduce((sum, value) => sum + value, 0) / variants.length : 0
+  // averages, visits and channel traffic are aggregated in the database (see lib/dashboard-stats.ts)
+  const {
+    avgVariantPrice,
+    avgOrderSize,
+    avgOrderSubtotal,
+    avgOrderShipping,
+    avgOrderTotal,
+    avgCustomerSpent,
+    avgCustomerVisits,
+    totalDesktopVisits,
+    totalMobileVisits,
+    totalOtherVisits,
+    desktopPurchases,
+    mobilePurchases,
+    desktopAtoC,
+    mobileAtoC,
+    desktopSearches,
+    mobileSearches,
+    desktopProductImprs,
+    mobileProductImprs,
+    topChannels,
+  } = await getDashboardStats({ totalCustomers, totalOrders });
 
-  let orders = (await prisma.order.findMany({ include: { items: true } }))
-  let avgOrderSize = orders.length ? orders.map((o) => o.items.length).reduce((sum, value) => sum + value, 0) / orders.length : 0
-  let avgOrderSubtotal = orders.length ? orders.map((o) => o.subtotal).reduce((sum, value) => sum + value, 0) / orders.length : 0
-  let avgOrderShipping = orders.length ? orders.map((o) => o.shipping).reduce((sum, value) => sum + value, 0) / orders.length : 0
-  let avgOrderTotal = orders.length ? orders.map((o) => o.total).reduce((sum, value) => sum + value, 0) / orders.length : 0
-  let avgCustomerSpent = totalCustomers ? orders.map((o) => o.total).reduce((sum, value) => sum + value, 0) / totalCustomers : 0
-
-  // events
-  let avgCustomerVisits = totalCustomers ? (await prisma.event.groupBy({ by: ['sessionId'], where: { customerId: { not: null }, }, _count: { _all: true, }, })).map((g) => g._count._all).reduce((sum, value) => sum + value, 0) / totalCustomers : 0
-  let totalDesktopVisits = (await prisma.event.groupBy({ by: ["sessionId"], where: { deviceType: DeviceType.desktop } })).length
-  let totalMobileVisits = (await prisma.event.groupBy({ by: ["sessionId"], where: { deviceType: DeviceType.mobile } })).length
-  let totalOtherVisits = (await prisma.event.groupBy({ by: ["sessionId"], where: { deviceType: { notIn: [DeviceType.mobile, DeviceType.desktop] } } })).length
-  let desktopPurchases = (await prisma.event.findMany({ where: { deviceType: DeviceType.desktop, eventType: EventType.purchase } })).length
-  let mobilePurchases = (await prisma.event.findMany({ where: { deviceType: DeviceType.mobile, eventType: EventType.purchase } })).length
-  let desktopAtoC = (await prisma.event.findMany({ where: { deviceType: DeviceType.desktop, eventType: EventType.add_to_cart } })).length
-  let mobileAtoC = (await prisma.event.findMany({ where: { deviceType: DeviceType.mobile, eventType: EventType.add_to_cart } })).length
-  let desktopSearches = (await prisma.event.findMany({ where: { deviceType: DeviceType.desktop, eventType: EventType.search_performed } })).length
-  let mobileSearches = (await prisma.event.findMany({ where: { deviceType: DeviceType.mobile, eventType: EventType.search_performed } })).length
-  let desktopProductImprs = (await prisma.event.findMany({ where: { deviceType: DeviceType.desktop, eventType: EventType.product_impression } })).length
-  let mobileProductImprs = (await prisma.event.findMany({ where: { deviceType: DeviceType.mobile, eventType: EventType.product_impression } })).length
   let desktopConversion = totalDesktopVisits ? desktopPurchases / totalDesktopVisits : 0
   let mobileConversion = totalMobileVisits ? mobilePurchases / totalMobileVisits : 0
   let desktopAtoCsRate = totalDesktopVisits ? desktopAtoC / totalDesktopVisits : 0
   let mobileAtoCsRate = totalMobileVisits ? mobileAtoC / totalMobileVisits : 0
   let avgDesktopProductImprs = totalVariants ? desktopProductImprs / totalVariants : 0
   let avgMobileProductImprs = totalVariants ? mobileProductImprs / totalVariants : 0
-
-  // UTM / Channel traffic (session-based, last-touch source across all events)
-  const channelEvents = await prisma.event.findMany({
-    select: { sessionId: true, occurredAt: true, properties: true },
-    orderBy: { occurredAt: 'asc' },
-  });
-
-  const sessionChannel = new Map<string, string>();
-  for (const event of channelEvents) {
-    const source = getUtmSourceFromProperties(event.properties);
-    if (source) {
-      sessionChannel.set(event.sessionId, source);
-    } else if (!sessionChannel.has(event.sessionId)) {
-      sessionChannel.set(event.sessionId, 'direct');
-    }
-  }
-
-  const channelCountMap = new Map<string, number>();
-  for (const source of Array.from(sessionChannel.values())) {
-    channelCountMap.set(source, (channelCountMap.get(source) ?? 0) + 1);
-  }
-
-  const topChannels = Array.from(channelCountMap.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6)
-    .map(([source, visits]) => ({ source, visits }));
 
   const channelCards = [0, 1, 2, 3, 4, 5].map((index) => topChannels[index] ?? null);
 
