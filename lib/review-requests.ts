@@ -2,12 +2,18 @@ import 'server-only';
 
 import { prisma } from '@jssprz/ludo2go-database';
 import type { Prisma } from '@prisma/client';
-import { activeOrderItems, sendOrderEngagementEmail, type OrderEngagementItem } from './order-engagement-email';
+import { isPlaceholderCustomerEmail } from './customer-email-address';
+import { activeOrderItems, IMAGE_MEDIA_LINKS, sendOrderEngagementEmail, type OrderEngagementItem } from './order-engagement-email';
 
 export const REVIEW_REQUEST_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Queues a review request for a newly delivered order, unless one is already pending or sent. */
 export async function scheduleReviewRequest(tx: Prisma.TransactionClient, orderId: string, deliveredAt: Date): Promise<void> {
+  const order = await tx.order.findUnique({
+    where: { id: orderId },
+    select: { customer: { select: { email: true } } },
+  });
+  if (isPlaceholderCustomerEmail(order?.customer?.email)) return;
   const existing = await tx.reviewRequest.findFirst({
     where: { orderId, status: { in: ['pending', 'sent'] } },
     select: { id: true },
@@ -26,7 +32,7 @@ export type ReviewRequestRunResult = { sent: number; cancelled: number; failed: 
  */
 export async function processDueReviewRequests(now: Date = new Date()): Promise<ReviewRequestRunResult> {
   const due = await prisma.reviewRequest.findMany({
-    where: { status: 'pending', scheduledAt: { lte: now } },
+    where: { status: { in: ['pending', 'failed'] }, scheduledAt: { lte: now } },
     orderBy: { scheduledAt: 'asc' },
     select: {
       id: true,
@@ -40,7 +46,14 @@ export async function processDueReviewRequests(now: Date = new Date()): Promise<
             select: {
               quantity: true,
               cancellations: { select: { quantity: true } },
-              variant: { select: { id: true, sku: true, product: { select: { name: true, slug: true } } } },
+              variant: {
+                select: {
+                  id: true,
+                  sku: true,
+                  mediaLinks: IMAGE_MEDIA_LINKS,
+                  product: { select: { name: true, slug: true, mediaLinks: IMAGE_MEDIA_LINKS } },
+                },
+              },
             },
           },
         },
@@ -52,7 +65,7 @@ export async function processDueReviewRequests(now: Date = new Date()): Promise<
   for (const request of due) {
     const { order } = request;
     const email = order.customer?.email?.trim();
-    if (order.status !== 'delivered') {
+    if (order.status !== 'delivered' || isPlaceholderCustomerEmail(email)) {
       await setStatus(request.id, { status: 'cancelled' });
       result.cancelled++;
       continue;

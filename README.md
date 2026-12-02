@@ -68,7 +68,8 @@ a confirmation step and an optional preview to the signed-in admin's own address
 - **Solicitar reseñas** (`product_review_request`, delivered orders only): one item per
   current variant with `reviewUrl` =
   `{STOREFRONT_BASE_URL or https://jobys.cl}/juegos/{slug}?variantSKU={sku}#reviews`.
-  The storefront must provide the `#reviews` anchor.
+  The storefront must provide the `#reviews` anchor. Each item also gets `imageUrl`, the
+  primary image thumbnail when one exists.
 
 Both render the stored `es-CL` template (`firstName`, `orderNumber`, `year`, `items[]`
 with `name` and `productUrl`/`reviewUrl`, plus `cartUrl`) and fall back to built-in
@@ -253,9 +254,11 @@ Product review requests: when an order's status changes to `delivered`, a `Revie
 is scheduled 7 days later (one pending or sent request per order). The daily cron
 `/api/cron/review-requests` (13:00 UTC) sends `product_review_request` for due pending
 requests, omitting products the customer already reviewed. If every product was reviewed,
-or the order is no longer delivered, the request is cancelled. On success the request is
+or the order is no longer delivered, the request is cancelled. Customers whose email ends with
+`sin-email.invalid` never receive customer emails (review requests are not scheduled, and manual or status/pickup sends are refused). On success the request is
 marked `sent` with `sentAt`; on provider failure it is marked `failed` with a generic `lastError`
-and is not retried automatically.
+and is retried by later daily runs. Each item shows its primary image thumbnail as `imageUrl`
+(https only) when one exists.
 Active and abandoned counts are each broken down into customer and anonymous
 visitor carts. Customer ownership uses the explicit cart customer first, otherwise
 a visitor identified with exactly one customer through session events, matching

@@ -1,6 +1,7 @@
 import 'server-only';
 import { Resend } from 'resend';
 import { renderEmailTemplate } from './email-template-rendering';
+import { isPlaceholderCustomerEmail } from './customer-email-address';
 import { createOrderAccessLink, revokeOrderAccessToken } from './order-access-link';
 import { customerTemplateSender, loadCustomerEmailTemplate } from './customer-email-template';
 
@@ -10,13 +11,32 @@ export const ORDER_ENGAGEMENT_EMAILS = {
 } as const;
 export type OrderEngagementEmail = keyof typeof ORDER_ENGAGEMENT_EMAILS;
 
-export type OrderEngagementItem = { variantId: string; name: string; slug: string; sku: string };
+export type OrderEngagementItem = { variantId: string; name: string; slug: string; sku: string; imageUrl?: string | null };
+
+type MediaLink = { role: string | null; sort: number | null; media: { url: string; thumbUrl: string | null } };
+
+/** Prisma `select` for image media links; pair with `orderBy: { sort: 'asc' }`. */
+export const IMAGE_MEDIA_LINKS = {
+  where: { media: { kind: 'image' as const } },
+  select: { role: true, sort: true, media: { select: { url: true, thumbUrl: true } } },
+  orderBy: { sort: 'asc' as const },
+};
 
 type OrderLineInput = {
   quantity: number;
   cancellations: { quantity: number }[];
-  variant: { id: string; sku: string; product: { name: string; slug: string } };
+  variant: {
+    id: string;
+    sku: string;
+    mediaLinks?: MediaLink[];
+    product: { name: string; slug: string; mediaLinks?: MediaLink[] };
+  };
 };
+
+function thumbnailUrl(links: MediaLink[] | undefined): string | null {
+  const link = links?.find((entry) => entry.role === 'primary') ?? links?.[0];
+  return link?.media.thumbUrl ?? link?.media.url ?? null;
+}
 
 /** Lines the customer still has, one entry per SKU. */
 export function activeOrderItems(lines: OrderLineInput[]): OrderEngagementItem[] {
@@ -25,7 +45,10 @@ export function activeOrderItems(lines: OrderLineInput[]): OrderEngagementItem[]
     const cancelled = line.cancellations.reduce((sum, entry) => sum + entry.quantity, 0);
     if (line.quantity - cancelled <= 0) continue;
     const { id, sku, product } = line.variant;
-    if (!items.has(sku)) items.set(sku, { variantId: id, name: product.name, slug: product.slug, sku });
+    if (!items.has(sku)) {
+      const imageUrl = thumbnailUrl(line.variant.mediaLinks) ?? thumbnailUrl(product.mediaLinks);
+      items.set(sku, { variantId: id, name: product.name, slug: product.slug, sku, imageUrl });
+    }
   }
   return Array.from(items.values());
 }
@@ -95,6 +118,17 @@ function storefrontBaseUrl(): string {
   return (process.env.STOREFRONT_BASE_URL?.trim() || 'https://jobys.cl').replace(/\/+$/, '');
 }
 
+/** Only https images are embedded, so a bad media URL never reaches the email. */
+function safeImageUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function productPageUrl(item: Pick<OrderEngagementItem, 'slug' | 'sku'>, hash = ''): string {
   const url = new URL(`/juegos/${encodeURIComponent(item.slug)}`, storefrontBaseUrl());
   url.searchParams.set('variantSKU', item.sku);
@@ -106,7 +140,7 @@ export function productPageUrl(item: Pick<OrderEngagementItem, 'slug' | 'sku'>, 
 export async function sendOrderEngagementEmail({ kind, order, firstName, items, previewTo }: SendInput): Promise<string> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) throw new Error('Email service is not configured.');
-
+  if (!previewTo && isPlaceholderCustomerEmail(order.email)) throw new Error('Customer email is not deliverable.');
   let tokenId: string | undefined;
   try {
     let cartUrl: string | null = null;
@@ -126,7 +160,7 @@ export async function sendOrderEngagementEmail({ kind, order, firstName, items, 
       year: new Date().getFullYear(),
       ...(kind === 'abandoned_cart_reminder'
         ? { cartUrl, items: items.map((item) => ({ name: item.name, productUrl: productPageUrl(item) })) }
-        : { items: items.map((item) => ({ name: item.name, reviewUrl: productPageUrl(item, 'reviews') })) }),
+        : { items: items.map((item) => ({ name: item.name, imageUrl: safeImageUrl(item.imageUrl), reviewUrl: productPageUrl(item, 'reviews') })) }),
     };
 
     const template = await loadCustomerEmailTemplate(kind);

@@ -89,6 +89,28 @@ test('sends review requests for delivered orders with product review links and n
   expect(mocks.createToken).not.toHaveBeenCalled();
 });
 
+test('shows the primary thumbnail of each item in the review email', async () => {
+  mocks.order.mockResolvedValue({
+    ...order('delivered'),
+    items: [{
+      quantity: 1,
+      cancellations: [],
+      variant: {
+        id: 'variant-1',
+        sku: 'SKU-1',
+        mediaLinks: [{ role: 'gallery', sort: 0, media: { url: 'https://cdn.example.com/x.webp', thumbUrl: null } }, { role: 'primary', sort: 1, media: { url: 'https://cdn.example.com/catan.webp', thumbUrl: 'https://cdn.example.com/catan-thumb.webp' } }],
+        product: { name: 'Catan', slug: 'catan', mediaLinks: [] },
+      },
+    }],
+  });
+  mocks.template.mockResolvedValue(stored(
+    '{{#each items}}{{#if imageUrl}}<img src="{{imageUrl}}" alt="{{name}}">{{/if}}{{/each}}',
+    '{{#each items}}{{name}}{{/each}}',
+  ));
+  expect((await POST(request('product_review_request'), context)).status).toBe(200);
+  expect(mocks.send.mock.calls[0][0].html).toContain('<img src="https://cdn.example.com/catan-thumb.webp" alt="Catan">');
+});
+
 test.each([
   ['abandoned_cart_reminder', 'delivered'],
   ['product_review_request', 'pending'],
@@ -130,4 +152,11 @@ test('revokes the new token and reports a generic error when the provider reject
   } finally {
     log.mockRestore();
   }
+});
+
+test('does not send to customers with a placeholder email address', async () => {
+  mocks.order.mockResolvedValue({ ...order('delivered'), customer: { email: 'ana@sin-email.invalid', firstName: 'Ana' } });
+  const response = await POST(request('product_review_request'), context);
+  expect(response.status).toBe(400);
+  expect(mocks.send).not.toHaveBeenCalled();
 });

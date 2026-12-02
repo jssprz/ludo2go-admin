@@ -2,6 +2,7 @@ import 'server-only';
 import { Resend } from 'resend';
 import { prisma } from '@jssprz/ludo2go-database';
 import { renderEmailTemplate } from './email-template-rendering';
+import { isPlaceholderCustomerEmail } from './customer-email-address';
 import { createOrderAccessLink, revokeOrderAccessToken } from './order-access-link';
 import { CUSTOMER_EMAIL_SENDER_NAME, customerTemplateSender, loadCustomerEmailTemplate } from './customer-email-template';
 import type { FulfillmentMethod, OrderItemCancellationReason, OrderStatus } from '@prisma/client';
@@ -185,8 +186,8 @@ export async function sendOrderStatusNotification({
       where: { id: orderId },
       select: { id: true, customerId: true, customer: { select: { email: true } } },
     });
-    if (!order?.customer?.email) {
-      console.error('Order status email not sent: stored customer email unavailable.');
+    if (!order?.customer?.email || isPlaceholderCustomerEmail(order.customer.email)) {
+      console.error('Order status email not sent: stored customer email unavailable or not deliverable.');
       return;
     }
     const access = await createOrderAccessLink({ id: order.id, customerId: order.customerId, email: order.customer.email });

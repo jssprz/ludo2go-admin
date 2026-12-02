@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@jssprz/ludo2go-database';
 import { auth } from '@/lib/auth';
+import { isPlaceholderCustomerEmail } from '@/lib/customer-email-address';
 import { sendPickupCoordinationEmail } from '@/lib/pickup-coordination-email';
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -31,6 +32,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const recipient = preview ? session.user.email?.trim() : order.customer?.email?.trim();
     if (!recipient) {
       return NextResponse.json({ message: 'El cliente no tiene un correo electrónico registrado.' }, { status: 400 });
+    }
+    if (!preview && isPlaceholderCustomerEmail(recipient)) {
+      return NextResponse.json({ message: 'El cliente no tiene un correo electrónico válido.' }, { status: 400 });
     }
     await sendPickupCoordinationEmail({
       orderId: order.id,

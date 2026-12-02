@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@jssprz/ludo2go-database';
 import { auth } from '@/lib/auth';
+import { isPlaceholderCustomerEmail } from '@/lib/customer-email-address';
 import {
+  IMAGE_MEDIA_LINKS,
   ORDER_ENGAGEMENT_EMAILS,
   activeOrderItems,
   sendOrderEngagementEmail,
@@ -51,7 +53,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           select: {
             quantity: true,
             cancellations: { select: { quantity: true } },
-            variant: { select: { id: true, sku: true, product: { select: { name: true, slug: true } } } },
+            variant: {
+              select: {
+                id: true,
+                sku: true,
+                mediaLinks: IMAGE_MEDIA_LINKS,
+                product: { select: { name: true, slug: true, mediaLinks: IMAGE_MEDIA_LINKS } },
+              },
+            },
           },
         },
       },
@@ -63,6 +72,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const email = order.customer?.email?.trim();
     if (!email) {
       return NextResponse.json({ message: 'El cliente no tiene un correo electrónico registrado.' }, { status: 400 });
+    }
+    if (!previewTo && isPlaceholderCustomerEmail(email)) {
+      return NextResponse.json({ message: 'El cliente no tiene un correo electrónico válido.' }, { status: 400 });
     }
 
     const items = activeOrderItems(order.items);
