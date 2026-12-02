@@ -16,10 +16,12 @@ const mocks = vi.hoisted(() => ({
   updateItem: vi.fn(),
   findItems: vi.fn(),
   createCancellation: vi.fn(),
+  scheduleReview: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({ auth: mocks.auth }));
 vi.mock('@/lib/order-status-email', () => ({ sendOrderStatusNotification: vi.fn() }));
+vi.mock('@/lib/review-requests', () => ({ scheduleReviewRequest: mocks.scheduleReview }));
 vi.mock('@jssprz/ludo2go-database', () => ({
   prisma: {
     courier: { findUnique: mocks.findCourier },
@@ -138,6 +140,17 @@ test('creates a cancellation row and blocks cancellation above remaining quantit
       reason: 'other',
     },
   })).status).toBe(400);
+});
+
+test('schedules a product review request when the order is marked delivered', async () => {
+  mocks.findResult.mockResolvedValue({ id: 'order-1', status: 'delivered', total: 0, currency: 'CLP', customer: null, items: [] });
+  expect((await patch({ status: 'delivered' })).status).toBe(200);
+  expect(mocks.scheduleReview).toHaveBeenCalledExactlyOnceWith(expect.any(Object), 'order-1', expect.any(Date));
+});
+
+test('does not schedule a review request for other status changes', async () => {
+  expect((await patch({ status: 'shipped' })).status).toBe(200);
+  expect(mocks.scheduleReview).not.toHaveBeenCalled();
 });
 
 test('toggles gift metadata and validates request shape', async () => {

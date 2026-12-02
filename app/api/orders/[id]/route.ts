@@ -3,6 +3,7 @@ import { prisma } from '@jssprz/ludo2go-database';
 import { auth } from '@/lib/auth';
 import { canEditOrderTracking, orderUpdateSchema } from '@/lib/order-update';
 import { sendOrderStatusNotification } from '@/lib/order-status-email';
+import { scheduleReviewRequest } from '@/lib/review-requests';
 
 type RouteContext = {
   params: Promise<{
@@ -251,6 +252,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
             actorId,
           },
         });
+      }
+
+      if (order.status === 'delivered' && previousOrder.status !== 'delivered') {
+        await scheduleReviewRequest(tx, id, changedAt);
       }
 
       return order;

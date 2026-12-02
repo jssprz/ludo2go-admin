@@ -10,7 +10,25 @@ export const ORDER_ENGAGEMENT_EMAILS = {
 } as const;
 export type OrderEngagementEmail = keyof typeof ORDER_ENGAGEMENT_EMAILS;
 
-export type OrderEngagementItem = { name: string; slug: string; sku: string };
+export type OrderEngagementItem = { variantId: string; name: string; slug: string; sku: string };
+
+type OrderLineInput = {
+  quantity: number;
+  cancellations: { quantity: number }[];
+  variant: { id: string; sku: string; product: { name: string; slug: string } };
+};
+
+/** Lines the customer still has, one entry per SKU. */
+export function activeOrderItems(lines: OrderLineInput[]): OrderEngagementItem[] {
+  const items = new Map<string, OrderEngagementItem>();
+  for (const line of lines) {
+    const cancelled = line.cancellations.reduce((sum, entry) => sum + entry.quantity, 0);
+    if (line.quantity - cancelled <= 0) continue;
+    const { id, sku, product } = line.variant;
+    if (!items.has(sku)) items.set(sku, { variantId: id, name: product.name, slug: product.slug, sku });
+  }
+  return Array.from(items.values());
+}
 
 type SendInput = {
   kind: OrderEngagementEmail;
@@ -84,7 +102,8 @@ export function productPageUrl(item: Pick<OrderEngagementItem, 'slug' | 'sku'>, 
   return url.toString();
 }
 
-export async function sendOrderEngagementEmail({ kind, order, firstName, items, previewTo }: SendInput): Promise<void> {
+/** Resolves to the provider message id. */
+export async function sendOrderEngagementEmail({ kind, order, firstName, items, previewTo }: SendInput): Promise<string> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) throw new Error('Email service is not configured.');
 
@@ -135,6 +154,7 @@ export async function sendOrderEngagementEmail({ kind, order, firstName, items, 
       ],
     });
     if (error || !sent?.id) throw new Error('Email provider did not accept the email.');
+    return sent.id;
   } catch (error) {
     if (tokenId) await revokeOrderAccessToken(tokenId);
     throw error;

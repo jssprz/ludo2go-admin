@@ -4,9 +4,9 @@ import { prisma } from '@jssprz/ludo2go-database';
 import { auth } from '@/lib/auth';
 import {
   ORDER_ENGAGEMENT_EMAILS,
+  activeOrderItems,
   sendOrderEngagementEmail,
   type OrderEngagementEmail,
-  type OrderEngagementItem,
 } from '@/lib/order-engagement-email';
 
 const bodySchema = z.object({
@@ -51,7 +51,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           select: {
             quantity: true,
             cancellations: { select: { quantity: true } },
-            variant: { select: { sku: true, product: { select: { name: true, slug: true } } } },
+            variant: { select: { id: true, sku: true, product: { select: { name: true, slug: true } } } },
           },
         },
       },
@@ -65,15 +65,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return NextResponse.json({ message: 'El cliente no tiene un correo electrónico registrado.' }, { status: 400 });
     }
 
-    // Only lines the customer still has, one entry per variant.
-    const items = new Map<string, OrderEngagementItem>();
-    for (const item of order.items) {
-      const cancelled = item.cancellations.reduce((sum, entry) => sum + entry.quantity, 0);
-      if (item.quantity - cancelled <= 0) continue;
-      const { sku, product } = item.variant;
-      if (!items.has(sku)) items.set(sku, { name: product.name, slug: product.slug, sku });
-    }
-    if (!items.size) {
+    const items = activeOrderItems(order.items);
+    if (!items.length) {
       return NextResponse.json({ message: 'El pedido no tiene productos vigentes.' }, { status: 400 });
     }
 
@@ -81,7 +74,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       kind,
       order: { id: order.id, customerId: order.customerId, email },
       firstName: order.customer.firstName,
-      items: Array.from(items.values()),
+      items,
       previewTo,
     });
     return NextResponse.json({ message: preview ? 'Vista previa enviada a tu correo. No se envió al cliente.' : SENT[kind] });

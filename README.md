@@ -248,6 +248,14 @@ After each authenticated run, it sends a Spanish report to all admin users with
 non-empty email addresses, including zero-count runs or a database failure.
 The report includes run timestamps, the 30-day cutoff, and active, abandoned,
 and total non-ordered cart counts (or an explicit failure when counts are unknown).
+
+Product review requests: when an order's status changes to `delivered`, a `ReviewRequest`
+is scheduled 7 days later (one pending or sent request per order). The daily cron
+`/api/cron/review-requests` (13:00 UTC) sends `product_review_request` for due pending
+requests, omitting products the customer already reviewed. If every product was reviewed,
+or the order is no longer delivered, the request is cancelled. On success the request is
+marked `sent` with `sentAt`; on provider failure it is marked `failed` with a generic `lastError`
+and is not retried automatically.
 Active and abandoned counts are each broken down into customer and anonymous
 visitor carts. Customer ownership uses the explicit cart customer first, otherwise
 a visitor identified with exactly one customer through session events, matching
