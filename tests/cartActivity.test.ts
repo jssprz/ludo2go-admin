@@ -6,6 +6,18 @@ import { activeCartWhere, cartActivityStatusSql, getCartActivityCutoff } from '.
 import { buildCustomerCartDetailsSql } from '../lib/repositories/customer-cart';
 import { buildCustomerListSql } from '../lib/repositories/customer-list';
 import { parseCustomerListQuery } from '../lib/customer-list';
+import { resolveCartCustomerId } from '../lib/inventory-active-carts';
+
+test('inventory cart owner is the cart customer, else the visitor only when exactly one customer is identified', () => {
+  const identities = new Map([
+    ['visitor-single', { customerId: 'customer-1', identifiedCount: 1 }],
+    ['visitor-multi', { customerId: 'customer-2', identifiedCount: 2 }],
+  ]);
+  expect(resolveCartCustomerId({ customerId: 'customer-9', visitorId: 'visitor-single' }, identities)).toBe('customer-9');
+  expect(resolveCartCustomerId({ customerId: null, visitorId: 'visitor-single' }, identities)).toBe('customer-1');
+  expect(resolveCartCustomerId({ customerId: null, visitorId: 'visitor-multi' }, identities)).toBeNull();
+  expect(resolveCartCustomerId({ customerId: null, visitorId: null }, identities)).toBeNull();
+});
 
 test('inactivity cutoff is exactly 30 elapsed days, including across Santiago DST changes', () => {
   for (const now of ['2026-11-09T11:00:00Z', '2026-09-20T00:00:00Z', '2026-04-20T00:00:00Z']) {

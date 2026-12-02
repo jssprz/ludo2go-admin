@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { calculateInventoryRecommendation, type InventoryPriority } from '@/lib/inventory-recommendations';
+import { ActiveCartsDialog } from './active-carts-dialog';
 
 type InventoryLocation = {
   id: string;
@@ -368,9 +369,13 @@ export function InventoryWorkspace({ recommendations, locations, children }: Pro
                         <TableCell className="text-right">{row.available}</TableCell>
                         <TableCell className="text-right">
                           {row.inCartsQuantity > 0 ? (
-                            row.cartPressure
-                              ? <Badge className="bg-amber-100 text-amber-800">{row.inCartsQuantity} · Watch</Badge>
-                              : row.inCartsQuantity
+                            <ActiveCartsDialog
+                              variantId={row.variantId}
+                              productName={row.productName}
+                              sku={row.sku}
+                              inCartsQuantity={row.inCartsQuantity}
+                              watch={row.cartPressure}
+                            />
                           ) : '—'}
                         </TableCell>
                         <TableCell className="text-right">{row.incoming}</TableCell>
