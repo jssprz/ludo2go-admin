@@ -65,6 +65,7 @@ type MediaAsset = {
   alt: string | null;
   copyright: string | null;
   createdAt: string;
+  hasTransparentBackground: boolean | null;
   _count: {
     productRefs: number;
     variantRefs: number;
@@ -705,15 +706,22 @@ export function MediaGallery() {
                 </DropdownMenu>
               </div>
 
-              {/* Usage badge */}
-              {item._count.productRefs + item._count.variantRefs > 0 && (
-                <Badge
-                  variant="secondary"
-                  className="absolute bottom-2 left-2 text-xs"
-                >
-                  In use
-                </Badge>
-              )}
+              {/* Usage and transparency badges */}
+              <div className="absolute bottom-2 left-2 flex gap-1">
+                {item._count.productRefs + item._count.variantRefs > 0 && (
+                  <Badge variant="secondary" className="text-xs">
+                    In use
+                  </Badge>
+                )}
+                {item.hasTransparentBackground !== null &&
+                  item.hasTransparentBackground !== undefined && (
+                    <Badge variant="secondary" className="text-xs">
+                      {item.hasTransparentBackground
+                        ? 'Transparent'
+                        : 'Opaque'}
+                    </Badge>
+                  )}
+              </div>
             </div>
           ))}
         </div>
@@ -746,6 +754,14 @@ export function MediaGallery() {
                   <Badge variant="outline" className="text-xs">
                     {item.kind}
                   </Badge>
+                  {item.hasTransparentBackground !== null &&
+                    item.hasTransparentBackground !== undefined && (
+                      <Badge variant="secondary" className="text-xs">
+                        {item.hasTransparentBackground
+                          ? 'Transparent'
+                          : 'Opaque'}
+                      </Badge>
+                    )}
                   <span className="text-xs text-muted-foreground">
                     {formatBytes(item.sizeBytes)}
                   </span>
