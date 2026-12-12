@@ -941,7 +941,7 @@ export function PriceRulesManager({ initialRules }: Props) {
         </CardContent>
       </Card>
       <Dialog open={editingRule !== null} onOpenChange={(open) => { if (!open && !isSaving) setEditingRule(null); }}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>Edit price rule</DialogTitle></DialogHeader>
           <form onSubmit={(event) => { event.preventDefault(); void saveDetails(); }} className="space-y-4">
             <div className="space-y-2">
