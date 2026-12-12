@@ -136,7 +136,10 @@ export function CatalogMultiSelectPicker({
                 onClick={() => toggle(opt.id)}
                 className="flex w-full items-center gap-2 border-b px-2 py-1.5 text-left last:border-b-0 hover:bg-muted/50"
               >
-                <Checkbox checked={checked} />
+                {/* Inside a <form>, Radix Checkbox dispatches a synthetic click that would bubble to this row and re-toggle endlessly. */}
+                <span onClick={(event) => event.stopPropagation()} className="inline-flex">
+                  <Checkbox checked={checked} onCheckedChange={() => toggle(opt.id)} />
+                </span>
                 <span className="text-xs">{opt.name}</span>
                 <span className="ml-auto text-[10px] text-muted-foreground">{opt.slug || opt.id}</span>
               </button>
@@ -257,7 +260,9 @@ export function VariantMultiSelectPicker({
                 onClick={() => toggle(value)}
                 className="flex w-full items-center gap-2 border-b px-2 py-1.5 text-left last:border-b-0 hover:bg-muted/50"
               >
-                <Checkbox checked={checked} />
+                <span onClick={(event) => event.stopPropagation()} className="inline-flex">
+                  <Checkbox checked={checked} onCheckedChange={() => toggle(value)} />
+                </span>
                 <span className="text-xs">{variant.product.name}</span>
                 <span className="ml-auto font-mono text-[10px] text-muted-foreground">{variant.sku}</span>
               </button>
