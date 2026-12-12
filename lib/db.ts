@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { prisma } from '@jssprz/ludo2go-database';
-import { ProductStatus, ProductKind, VariantStatus, EventType } from '@prisma/client';
+import { ProductStatus, ProductKind, VariantStatus, Prisma } from '@prisma/client';
 import { activeCartWhere } from './cart-activity';
 
 export type SortableProductColumn =
@@ -112,6 +112,51 @@ function collectStringValuesByKeys(
   return Array.from(new Set(found));
 }
 
+const EVENT_BATCH_SIZE = 5000;
+
+// Streams events in id-ordered batches so memory stays bounded on large event tables.
+async function* streamRelevanceEvents(since: Date) {
+  let cursor: string | undefined;
+  while (true) {
+    const batch = await prisma.event.findMany({
+      where: {
+        eventType: {
+          in: [
+            'product_view',
+            'product_impression',
+            'search_result_click',
+            'typeahead_result_click',
+          ] as any,
+        },
+        occurredAt: { gte: since },
+      },
+      select: { id: true, eventType: true, properties: true },
+      orderBy: { id: 'asc' },
+      take: EVENT_BATCH_SIZE,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+    if (batch.length === 0) return;
+    for (const event of batch) yield event;
+    if (batch.length < EVENT_BATCH_SIZE) return;
+    cursor = batch[batch.length - 1].id;
+  }
+}
+
+async function countProductViewsBySlug(slugs: string[]) {
+  const viewsBySlug = new Map<string, number>();
+  if (slugs.length === 0) return viewsBySlug;
+
+  const rows = await prisma.$queryRaw<{ slug: string; views: number }[]>(Prisma.sql`
+    SELECT properties->>'productSlug' AS slug, COUNT(*)::int AS views
+    FROM "Event"
+    WHERE "eventType" = 'product_view'::"EventType"
+      AND properties->>'productSlug' IN (${Prisma.join(slugs)})
+    GROUP BY 1
+  `);
+  for (const row of rows) viewsBySlug.set(row.slug, Number(row.views));
+  return viewsBySlug;
+}
+
 async function enrichProductsWithVariantRelevance<T extends {
   id: string;
   slug: string;
@@ -160,7 +205,7 @@ async function enrichProductsWithVariantRelevance<T extends {
     }));
   }
 
-  const [recentOrders, activeCarts, relevanceEvents] = await Promise.all([
+  const [recentOrders, activeCarts] = await Promise.all([
     prisma.order.findMany({
       where: {
         createdAt: { gte: bestsellerWindowStart },
@@ -186,23 +231,6 @@ async function enrichProductsWithVariantRelevance<T extends {
             variant: { select: { id: true } },
           },
         },
-      },
-    }),
-    prisma.event.findMany({
-      where: {
-        eventType: {
-          in: [
-            'product_view',
-            'product_impression',
-            'search_result_click',
-            'typeahead_result_click',
-          ] as any,
-        },
-        occurredAt: { gte: popularWindowStart },
-      },
-      select: {
-        eventType: true,
-        properties: true,
       },
     }),
   ]);
@@ -319,7 +347,7 @@ async function enrichProductsWithVariantRelevance<T extends {
       .map((sku) => sku.toLowerCase());
   }
 
-  for (const event of relevanceEvents) {
+  for await (const event of streamRelevanceEvents(popularWindowStart)) {
     if (event.eventType === 'product_impression') {
       const impressionSkus = extractImpressionVariantSkus(event.properties);
       const resolvedImpressionVariantIds = impressionSkus
@@ -558,25 +586,8 @@ export async function getProducts(
     });
 
     const productSlugs = allProducts.map((product) => product.slug);
-    const slugSet = new Set(productSlugs);
 
-    const productViewEvents = productSlugs.length
-      ? await Promise.all([
-          prisma.event.findMany({
-            where: { eventType: EventType.product_view },
-            select: { properties: true },
-          }),
-        ]).then(([events]) => events)
-      : [];
-
-    const viewsBySlug = new Map<string, number>();
-    for (const event of productViewEvents) {
-      if (!event.properties || typeof event.properties !== 'object') continue;
-      const productSlug = (event.properties as { productSlug?: unknown }).productSlug;
-      if (typeof productSlug !== 'string') continue;
-      if (!slugSet.has(productSlug)) continue;
-      viewsBySlug.set(productSlug, (viewsBySlug.get(productSlug) ?? 0) + 1);
-    }
+    const viewsBySlug = await countProductViewsBySlug(productSlugs);
 
     const productsWithViews = allProducts
       .map((product) => ({
@@ -704,25 +715,8 @@ export async function getProducts(
   });
 
   const productSlugs = moreProducts.map((product) => product.slug);
-  const slugSet = new Set(productSlugs);
 
-  const productViewEvents = productSlugs.length
-    ? await Promise.all([
-        prisma.event.findMany({
-          where: { eventType: EventType.product_view },
-          select: { properties: true },
-        }),
-      ]).then(([events]) => events)
-    : [];
-
-  const viewsBySlug = new Map<string, number>();
-  for (const event of productViewEvents) {
-    if (!event.properties || typeof event.properties !== 'object') continue;
-    const productSlug = (event.properties as { productSlug?: unknown }).productSlug;
-    if (typeof productSlug !== 'string') continue;
-    if (!slugSet.has(productSlug)) continue;
-    viewsBySlug.set(productSlug, (viewsBySlug.get(productSlug) ?? 0) + 1);
-  }
+  const viewsBySlug = await countProductViewsBySlug(productSlugs);
 
   const productsWithViews = moreProducts.map((product) => ({
     ...product,
