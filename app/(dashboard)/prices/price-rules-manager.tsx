@@ -171,6 +171,8 @@ export function PriceRulesManager({ initialRules }: Props) {
     endsAt: '',
   });
   const [editError, setEditError] = useState<string | null>(null);
+  const [editAllowedGameCategoryIds, setEditAllowedGameCategoryIds] = useState<string[]>([]);
+  const [editExcludedGameCategoryIds, setEditExcludedGameCategoryIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isLoadingCatalogOptions, setIsLoadingCatalogOptions] = useState(false);
   const [busyRuleId, setBusyRuleId] = useState<string | null>(null);
@@ -334,6 +336,8 @@ export function PriceRulesManager({ initialRules }: Props) {
       startsAt: toDateTimeLocalInput(rule.startsAt),
       endsAt: toDateTimeLocalInput(rule.endsAt),
     });
+    setEditAllowedGameCategoryIds(rule.allowedGameCategoryIds);
+    setEditExcludedGameCategoryIds(rule.excludedGameCategoryIds);
     setEditError(null);
   }
 
@@ -353,6 +357,8 @@ export function PriceRulesManager({ initialRules }: Props) {
           ...editDetails,
           startsAt: toIsoOrNull(editDetails.startsAt),
           endsAt: toIsoOrNull(editDetails.endsAt),
+          allowedGameCategoryIds: editAllowedGameCategoryIds,
+          excludedGameCategoryIds: editExcludedGameCategoryIds,
         }),
       });
       const result = await response.json();
@@ -935,8 +941,8 @@ export function PriceRulesManager({ initialRules }: Props) {
         </CardContent>
       </Card>
       <Dialog open={editingRule !== null} onOpenChange={(open) => { if (!open && !isSaving) setEditingRule(null); }}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Edit price rule details</DialogTitle></DialogHeader>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader><DialogTitle>Edit price rule</DialogTitle></DialogHeader>
           <form onSubmit={(event) => { event.preventDefault(); void saveDetails(); }} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="edit-rule-name">Name</Label>
@@ -959,6 +965,22 @@ export function PriceRulesManager({ initialRules }: Props) {
                 <Label htmlFor="edit-rule-ends-at">Ends At</Label>
                 <Input id="edit-rule-ends-at" type="datetime-local" value={editDetails.endsAt} onChange={(event) => setEditDetails((details) => ({ ...details, endsAt: event.target.value }))} />
               </div>
+            </div>
+            <div className="grid grid-cols-1 gap-4">
+              <CatalogMultiSelectPicker
+                label="Allowed Game Categories"
+                options={categories}
+                selectedIds={editAllowedGameCategoryIds}
+                onChange={setEditAllowedGameCategoryIds}
+                searchPlaceholder="Search categories..."
+              />
+              <CatalogMultiSelectPicker
+                label="Excluded Game Categories"
+                options={categories}
+                selectedIds={editExcludedGameCategoryIds}
+                onChange={setEditExcludedGameCategoryIds}
+                searchPlaceholder="Search categories..."
+              />
             </div>
             {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
             <DialogFooter>

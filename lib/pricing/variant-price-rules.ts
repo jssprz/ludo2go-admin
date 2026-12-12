@@ -194,6 +194,17 @@ export function buildVariantPriceRuleData(payload: VariantPriceRulePayload) {
   };
 }
 
+export function buildVariantPriceRuleCategoryUpdate(payload: VariantPriceRulePayload) {
+  const data: { allowedGameCategoryIds?: string[]; excludedGameCategoryIds?: string[] } = {};
+  if (Object.prototype.hasOwnProperty.call(payload, 'allowedGameCategoryIds')) {
+    data.allowedGameCategoryIds = asStringArray(payload.allowedGameCategoryIds as RuleArrayField);
+  }
+  if (Object.prototype.hasOwnProperty.call(payload, 'excludedGameCategoryIds')) {
+    data.excludedGameCategoryIds = asStringArray(payload.excludedGameCategoryIds as RuleArrayField);
+  }
+  return data;
+}
+
 function includesAny(values: string[], targetValues: string[]) {
   if (values.length === 0) return true;
   const targetSet = new Set(targetValues);

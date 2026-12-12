@@ -7,6 +7,7 @@ import {
   getAdminUserIdFromSession,
 } from '@/lib/admin-audit';
 import {
+  buildVariantPriceRuleCategoryUpdate,
   buildVariantPriceRuleData,
   unapplyVariantPriceRule,
 } from '@/lib/pricing/variant-price-rules';
@@ -78,6 +79,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         badge: typeof payload.badge === 'string' ? payload.badge.trim() || null : null,
         description: typeof payload.description === 'string' ? payload.description.trim() || null : null,
         ...dateUpdates,
+        ...buildVariantPriceRuleCategoryUpdate(payload),
         ...buildUpdateAuditFields(getAdminUserIdFromSession(session)),
       },
       include: { _count: { select: { prices: true } } },
