@@ -48,7 +48,7 @@ test('emails only the products the customer has not reviewed and records the sen
     line(1, 'variant-1', 'SKU-1', 'Catan'),
     line(1, 'variant-2', 'SKU-2', 'Azul'),
   ])]);
-  mocks.findReviews.mockResolvedValue([{ variantId: 'variant-1' }]);
+  mocks.findReviews.mockResolvedValue([{ customerId: 'customer-1', variantId: 'variant-1' }]);
   mocks.findRequests.mockResolvedValue([dueRequest([
     line(1, 'variant-1', 'SKU-1', 'Catan'),
     withMedia(line(1, 'variant-2', 'SKU-2', 'Azul'), 'https://cdn.example.com/azul-thumb.webp'),
@@ -57,8 +57,8 @@ test('emails only the products the customer has not reviewed and records the sen
   expect(await processDueReviewRequests(now)).toEqual({ sent: 1, cancelled: 0, failed: 0 });
   expect(mocks.findRequests.mock.calls[0][0].where).toEqual({ status: { in: ['pending', 'failed'] }, scheduledAt: { lte: now } });
   expect(mocks.findReviews).toHaveBeenCalledWith({
-    where: { customerId: 'customer-1', variantId: { in: ['variant-1', 'variant-2'] } },
-    select: { variantId: true },
+    where: { customerId: { in: ['customer-1'] }, variantId: { in: ['variant-1', 'variant-2'] } },
+    select: { customerId: true, variantId: true },
   });
   expect(mocks.send).toHaveBeenCalledWith(expect.objectContaining({
     kind: 'product_review_request',
@@ -76,7 +76,7 @@ test('cancels the request without sending when every product was already reviewe
     line(1, 'variant-1', 'SKU-1', 'Catan', 1),
     line(2, 'variant-2', 'SKU-2', 'Azul'),
   ])]);
-  mocks.findReviews.mockResolvedValue([{ variantId: 'variant-2' }]);
+  mocks.findReviews.mockResolvedValue([{ customerId: 'customer-1', variantId: 'variant-2' }]);
 
   expect(await processDueReviewRequests(now)).toEqual({ sent: 0, cancelled: 1, failed: 0 });
   expect(mocks.send).not.toHaveBeenCalled();

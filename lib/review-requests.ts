@@ -61,8 +61,23 @@ export async function processDueReviewRequests(now: Date = new Date()): Promise<
     },
   });
 
+  const isSendable = (request: (typeof due)[number]) =>
+    request.order.status === 'delivered' && !isPlaceholderCustomerEmail(request.order.customer?.email?.trim());
+  const sendable = due.filter(isSendable);
+  const candidatesByRequest = due.map((request) => activeOrderItems(request.order.items));
+  const candidateVariantIds = Array.from(new Set(sendable.flatMap((request) => activeOrderItems(request.order.items)).map((item) => item.variantId)));
+  const customerIds = Array.from(new Set(sendable.map((request) => request.order.customerId)));
+  const reviews = candidateVariantIds.length
+    ? await prisma.review.findMany({
+      where: { customerId: { in: customerIds }, variantId: { in: candidateVariantIds } },
+      select: { customerId: true, variantId: true },
+    })
+    : [];
+  const reviewedKeys = new Set(reviews.map((review) => `${review.customerId}:${review.variantId}`));
+
   const result: ReviewRequestRunResult = { sent: 0, cancelled: 0, failed: 0 };
-  for (const request of due) {
+  for (let index = 0; index < due.length; index++) {
+    const request = due[index];
     const { order } = request;
     const email = order.customer?.email?.trim();
     if (order.status !== 'delivered' || isPlaceholderCustomerEmail(email)) {
@@ -71,15 +86,9 @@ export async function processDueReviewRequests(now: Date = new Date()): Promise<
       continue;
     }
 
-    const candidates = activeOrderItems(order.items);
-    const reviewed = candidates.length
-      ? await prisma.review.findMany({
-        where: { customerId: order.customerId, variantId: { in: candidates.map((item) => item.variantId) } },
-        select: { variantId: true },
-      })
-      : [];
-    const reviewedIds = new Set(reviewed.map((review) => review.variantId));
-    const items: OrderEngagementItem[] = candidates.filter((item) => !reviewedIds.has(item.variantId));
+    const items: OrderEngagementItem[] = candidatesByRequest[index].filter(
+      (item) => !reviewedKeys.has(`${order.customerId}:${item.variantId}`)
+    );
     if (!items.length) {
       await setStatus(request.id, { status: 'cancelled' });
       result.cancelled++;

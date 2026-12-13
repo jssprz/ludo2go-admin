@@ -232,6 +232,7 @@ async function externalObservations(
       }
     });
   }
+  const variantById = new Map(variants.map((item) => [item.id, item]));
   let cursor = 0;
   let incomplete = false;
   const results = new Map<
@@ -248,7 +249,7 @@ async function externalObservations(
           continue;
         }
         if (job.url) {
-          const variant = variants.find((item) => item.id === job.variantId);
+          const variant = variantById.get(job.variantId);
           const key = `${job.url}:${job.variantId}`;
           const cached = results.get(key);
           job.observation.availability = variant

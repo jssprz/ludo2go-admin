@@ -256,13 +256,17 @@ async function findImpactedVariantIds(rule: VariantPriceRule): Promise<string[]>
     select: {
       id: true,
       sku: true,
-      inventory: {
-        select: {
-          onHand: true,
-          reserved: true,
-          locationId: true,
-        },
-      },
+      ...(rule.requireStock
+        ? {
+            inventory: {
+              select: {
+                onHand: true,
+                reserved: true,
+                locationId: true,
+              },
+            },
+          }
+        : {}),
       product: {
         select: {
           id: true,
