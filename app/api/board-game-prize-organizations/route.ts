@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@jssprz/ludo2go-database';
 import { auth } from '@/lib/auth';
+import { generateUniqueSlug, slugify } from '@/lib/slug';
 
 type OrganizationPayload = {
+  slug?: unknown;
   name?: unknown;
   country?: unknown;
   websiteUrl?: unknown;
@@ -64,8 +66,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Name is required' }, { status: 400 });
     }
 
+    const requestedSlug = toOptionalString(body.slug);
+    const slug = requestedSlug
+      ? slugify(requestedSlug)
+      : await generateUniqueSlug(
+          name,
+          async (candidate) =>
+            (await prisma.boardGamePrizeOrganization.findUnique({ where: { slug: candidate }, select: { id: true } })) !== null,
+          'organization'
+        );
+
+    if (!slug) {
+      return NextResponse.json({ error: 'Slug must contain letters or numbers' }, { status: 400 });
+    }
+
     const organization = await prisma.boardGamePrizeOrganization.create({
       data: {
+        slug,
         name,
         country: toOptionalString(body.country),
         websiteUrl: toOptionalString(body.websiteUrl),
@@ -80,6 +97,9 @@ export async function POST(request: Request) {
     const message = getMessage(error);
     if (message.includes('BoardGamePrizeOrganization_name_key')) {
       return NextResponse.json({ error: 'An organization with this name already exists' }, { status: 400 });
+    }
+    if (message.includes('BoardGamePrizeOrganization_slug_key')) {
+      return NextResponse.json({ error: 'An organization with this slug already exists' }, { status: 400 });
     }
 
     return NextResponse.json({ error: 'Failed to create organization' }, { status: 500 });

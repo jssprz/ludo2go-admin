@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@jssprz/ludo2go-database';
 import { auth } from '@/lib/auth';
+import { generateUniqueSlug, slugify } from '@/lib/slug';
 
 type DefinitionPayload = {
+  slug?: unknown;
   name?: unknown;
   organizationId?: unknown;
   description?: unknown;
@@ -70,6 +72,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Name is required' }, { status: 400 });
     }
 
+    const requestedSlug = toOptionalString(body.slug);
+    const slug = requestedSlug
+      ? slugify(requestedSlug)
+      : await generateUniqueSlug(
+          name,
+          async (candidate) =>
+            (await prisma.boardGamePrizeDefinition.findUnique({ where: { slug: candidate }, select: { id: true } })) !== null,
+          'prize-definition'
+        );
+
+    if (!slug) {
+      return NextResponse.json({ error: 'Slug must contain letters or numbers' }, { status: 400 });
+    }
+
     if (organizationId) {
       const organizationExists = await prisma.boardGamePrizeOrganization.findUnique({
         where: { id: organizationId },
@@ -83,6 +99,7 @@ export async function POST(request: Request) {
 
     const definition = await prisma.boardGamePrizeDefinition.create({
       data: {
+        slug,
         name,
         organizationId,
         description: toOptionalString(body.description),
@@ -107,6 +124,10 @@ export async function POST(request: Request) {
         { error: 'A prize definition with this name already exists for this organization' },
         { status: 400 }
       );
+    }
+
+    if (message.includes('BoardGamePrizeDefinition_slug_key')) {
+      return NextResponse.json({ error: 'A prize definition with this slug already exists' }, { status: 400 });
     }
 
     return NextResponse.json({ error: 'Failed to create prize definition' }, { status: 500 });

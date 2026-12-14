@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@jssprz/ludo2go-database';
 import { auth } from '@/lib/auth';
+import { slugify } from '@/lib/slug';
 
 type RouteParams = {
   params: Promise<{ id: string }>;
 };
 
 type OrganizationPayload = {
+  slug?: unknown;
   name?: unknown;
   country?: unknown;
   websiteUrl?: unknown;
@@ -74,9 +76,18 @@ export async function PUT(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: 'Name is required' }, { status: 400 });
     }
 
+    // A missing slug keeps the stored one; a provided slug is normalized like on create.
+    const requestedSlug = toOptionalString(body.slug);
+    const slug = requestedSlug ? slugify(requestedSlug) : undefined;
+
+    if (requestedSlug && !slug) {
+      return NextResponse.json({ error: 'Slug must contain letters or numbers' }, { status: 400 });
+    }
+
     const organization = await prisma.boardGamePrizeOrganization.update({
       where: { id },
       data: {
+        ...(slug ? { slug } : {}),
         name,
         country: toOptionalString(body.country),
         websiteUrl: toOptionalString(body.websiteUrl),
@@ -91,6 +102,9 @@ export async function PUT(request: Request, { params }: RouteParams) {
     const message = getMessage(error);
     if (message.includes('BoardGamePrizeOrganization_name_key')) {
       return NextResponse.json({ error: 'An organization with this name already exists' }, { status: 400 });
+    }
+    if (message.includes('BoardGamePrizeOrganization_slug_key')) {
+      return NextResponse.json({ error: 'An organization with this slug already exists' }, { status: 400 });
     }
 
     return NextResponse.json({ error: 'Failed to update organization' }, { status: 500 });

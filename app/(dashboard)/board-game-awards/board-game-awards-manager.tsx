@@ -11,9 +11,11 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Loader2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { slugify } from '@/lib/slug';
 
 type Organization = {
   id: string;
+  slug: string;
   name: string;
   country: string | null;
   websiteUrl: string | null;
@@ -25,6 +27,7 @@ type Organization = {
 
 type Definition = {
   id: string;
+  slug: string;
   name: string;
   organizationId: string | null;
   organization: {
@@ -88,6 +91,8 @@ type Props = {
 
 type OrganizationFormState = {
   name: string;
+  slug: string;
+  slugEdited: boolean;
   country: string;
   websiteUrl: string;
   description: string;
@@ -95,6 +100,8 @@ type OrganizationFormState = {
 
 type DefinitionFormState = {
   name: string;
+  slug: string;
+  slugEdited: boolean;
   organizationId: string;
   description: string;
 };
@@ -152,6 +159,8 @@ export function BoardGameAwardsManager({
   const [orgFormError, setOrgFormError] = useState<string | null>(null);
   const [orgForm, setOrgForm] = useState<OrganizationFormState>({
     name: '',
+    slug: '',
+    slugEdited: false,
     country: '',
     websiteUrl: '',
     description: '',
@@ -162,6 +171,8 @@ export function BoardGameAwardsManager({
   const [definitionFormError, setDefinitionFormError] = useState<string | null>(null);
   const [definitionForm, setDefinitionForm] = useState<DefinitionFormState>({
     name: '',
+    slug: '',
+    slugEdited: false,
     organizationId: '',
     description: '',
   });
@@ -232,6 +243,8 @@ export function BoardGameAwardsManager({
     setEditingOrganization(null);
     setOrgForm({
       name: '',
+      slug: '',
+      slugEdited: false,
       country: '',
       websiteUrl: '',
       description: '',
@@ -244,12 +257,18 @@ export function BoardGameAwardsManager({
     setEditingOrganization(organization);
     setOrgForm({
       name: organization.name,
+      slug: organization.slug,
+      slugEdited: true,
       country: organization.country ?? '',
       websiteUrl: organization.websiteUrl ?? '',
       description: organization.description ?? '',
     });
     setOrgFormError(null);
     setOrgDialogOpen(true);
+  }
+
+  function handleOrganizationNameChange(name: string) {
+    setOrgForm((prev) => ({ ...prev, name, slug: prev.slugEdited ? prev.slug : slugify(name) }));
   }
 
   async function submitOrganization() {
@@ -273,6 +292,7 @@ export function BoardGameAwardsManager({
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
+          slug: orgForm.slug.trim() || null,
           name: orgForm.name.trim(),
           country: orgForm.country.trim() || null,
           websiteUrl: orgForm.websiteUrl.trim() || null,
@@ -325,6 +345,8 @@ export function BoardGameAwardsManager({
     setEditingDefinition(null);
     setDefinitionForm({
       name: '',
+      slug: '',
+      slugEdited: false,
       organizationId: '',
       description: '',
     });
@@ -336,11 +358,17 @@ export function BoardGameAwardsManager({
     setEditingDefinition(definition);
     setDefinitionForm({
       name: definition.name,
+      slug: definition.slug,
+      slugEdited: true,
       organizationId: definition.organizationId ?? '',
       description: definition.description ?? '',
     });
     setDefinitionFormError(null);
     setDefinitionDialogOpen(true);
+  }
+
+  function handleDefinitionNameChange(name: string) {
+    setDefinitionForm((prev) => ({ ...prev, name, slug: prev.slugEdited ? prev.slug : slugify(name) }));
   }
 
   async function submitDefinition() {
@@ -364,6 +392,7 @@ export function BoardGameAwardsManager({
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
+          slug: definitionForm.slug.trim() || null,
           name: definitionForm.name.trim(),
           organizationId: definitionForm.organizationId || null,
           description: definitionForm.description.trim() || null,
@@ -835,8 +864,20 @@ export function BoardGameAwardsManager({
               <Input
                 id="org-name"
                 value={orgForm.name}
-                onChange={(event) => setOrgForm((prev) => ({ ...prev, name: event.target.value }))}
+                onChange={(event) => handleOrganizationNameChange(event.target.value)}
                 placeholder="e.g. Spiel des Jahres"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="org-slug">Slug</Label>
+              <Input
+                id="org-slug"
+                value={orgForm.slug}
+                onChange={(event) =>
+                  setOrgForm((prev) => ({ ...prev, slug: event.target.value, slugEdited: true }))
+                }
+                placeholder="Generated from the name if left empty"
               />
             </div>
 
@@ -905,10 +946,20 @@ export function BoardGameAwardsManager({
               <Input
                 id="definition-name"
                 value={definitionForm.name}
-                onChange={(event) =>
-                  setDefinitionForm((prev) => ({ ...prev, name: event.target.value }))
-                }
+                onChange={(event) => handleDefinitionNameChange(event.target.value)}
                 placeholder="e.g. Kennerspiel des Jahres"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="definition-slug">Slug</Label>
+              <Input
+                id="definition-slug"
+                value={definitionForm.slug}
+                onChange={(event) =>
+                  setDefinitionForm((prev) => ({ ...prev, slug: event.target.value, slugEdited: true }))
+                }
+                placeholder="Generated from the name if left empty"
               />
             </div>
 
