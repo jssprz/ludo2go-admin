@@ -80,12 +80,20 @@ export default async function OrdersPage() {
             Manage customer orders and update their status. Estimated gain is based on item sale prices minus historical unit costs.
           </p>
         </div>
-        <Button asChild>
-          <Link href="/orders/manual">
-            <Plus className="h-4 w-4 mr-2" />
-            Create Manual Order
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link href="/orders/mercadolibre">
+              <Plus className="h-4 w-4 mr-2" />
+              Create ML Order
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link href="/orders/manual">
+              <Plus className="h-4 w-4 mr-2" />
+              Create Manual Order
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <OrdersTable orders={tableOrders} />
