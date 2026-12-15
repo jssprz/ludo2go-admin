@@ -34,6 +34,8 @@ type Definition = {
     id: string;
     name: string;
   } | null;
+  shortName: string | null;
+  localizedName: string | null;
   description: string | null;
   _count: {
     prizes: number;
@@ -103,6 +105,8 @@ type DefinitionFormState = {
   slug: string;
   slugEdited: boolean;
   organizationId: string;
+  shortName: string;
+  localizedName: string;
   description: string;
 };
 
@@ -174,6 +178,8 @@ export function BoardGameAwardsManager({
     slug: '',
     slugEdited: false,
     organizationId: '',
+    shortName: '',
+    localizedName: '',
     description: '',
   });
 
@@ -348,6 +354,8 @@ export function BoardGameAwardsManager({
       slug: '',
       slugEdited: false,
       organizationId: '',
+      shortName: '',
+      localizedName: '',
       description: '',
     });
     setDefinitionFormError(null);
@@ -361,6 +369,8 @@ export function BoardGameAwardsManager({
       slug: definition.slug,
       slugEdited: true,
       organizationId: definition.organizationId ?? '',
+      shortName: definition.shortName ?? '',
+      localizedName: definition.localizedName ?? '',
       description: definition.description ?? '',
     });
     setDefinitionFormError(null);
@@ -395,6 +405,8 @@ export function BoardGameAwardsManager({
           slug: definitionForm.slug.trim() || null,
           name: definitionForm.name.trim(),
           organizationId: definitionForm.organizationId || null,
+          shortName: definitionForm.shortName.trim() || null,
+          localizedName: definitionForm.localizedName.trim() || null,
           description: definitionForm.description.trim() || null,
         }),
       });
@@ -980,6 +992,30 @@ export function BoardGameAwardsManager({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="definition-short-name">Short name</Label>
+              <Input
+                id="definition-short-name"
+                value={definitionForm.shortName}
+                onChange={(event) =>
+                  setDefinitionForm((prev) => ({ ...prev, shortName: event.target.value }))
+                }
+                placeholder="e.g. KdJ"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="definition-localized-name">Localized name</Label>
+              <Input
+                id="definition-localized-name"
+                value={definitionForm.localizedName}
+                onChange={(event) =>
+                  setDefinitionForm((prev) => ({ ...prev, localizedName: event.target.value }))
+                }
+                placeholder="Name in the local language"
+              />
             </div>
 
             <div className="space-y-2">

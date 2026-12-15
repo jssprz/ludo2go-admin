@@ -11,6 +11,8 @@ type DefinitionPayload = {
   slug?: unknown;
   name?: unknown;
   organizationId?: unknown;
+  shortName?: unknown;
+  localizedName?: unknown;
   description?: unknown;
 };
 
@@ -107,6 +109,8 @@ export async function PUT(request: Request, { params }: RouteParams) {
         ...(slug ? { slug } : {}),
         name,
         organizationId,
+        shortName: toOptionalString(body.shortName),
+        localizedName: toOptionalString(body.localizedName),
         description: toOptionalString(body.description),
       },
       include: {

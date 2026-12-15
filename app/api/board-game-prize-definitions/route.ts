@@ -7,6 +7,8 @@ type DefinitionPayload = {
   slug?: unknown;
   name?: unknown;
   organizationId?: unknown;
+  shortName?: unknown;
+  localizedName?: unknown;
   description?: unknown;
 };
 
@@ -102,6 +104,8 @@ export async function POST(request: Request) {
         slug,
         name,
         organizationId,
+        shortName: toOptionalString(body.shortName),
+        localizedName: toOptionalString(body.localizedName),
         description: toOptionalString(body.description),
       },
       include: {
