@@ -168,7 +168,7 @@ in the editor, while **Save and Exit** saves and returns to the previous page.
 | `/inventory` | Stock levels per location |
 | `/prices` | Pricing management |
 | `/orders` | Order management |
-| `/carts` | Active and abandoned carts with items (read-only) |
+| `/carts` | Active and abandoned carts with items, subtotal and estimated gain (read-only) |
 | `/purchase-orders` | Purchase order management |
 | `/customers` | Customer accounts |
 | `/brands` | Brand management |

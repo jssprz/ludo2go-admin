@@ -3,9 +3,12 @@ import { prisma } from '@jssprz/ludo2go-database';
 import { getCartActivityCutoff } from '../cart-activity';
 import { getCartListStatus, summarizeCartSubtotal, type CartListOwner, type CartsTable } from '../cart-list';
 import { resolveCartCustomerId } from '../inventory-active-carts';
+import { getOrderProfits } from '../order-profit-data';
 import { getVisitorCustomerIdentities } from './visitor-customer-identities';
 
 export const CARTS_TABLE_LIMIT = 200;
+
+const CART_CURRENCY = 'CLP';
 
 const primaryImage = {
   where: { role: 'primary', media: { kind: 'image' } },
@@ -41,6 +44,7 @@ export async function getCartsTable(now = new Date()): Promise<CartsTable> {
           updatedAt: true,
           variant: {
             select: {
+              id: true,
               sku: true,
               mediaLinks: primaryImage,
               product: {
@@ -73,6 +77,29 @@ export async function getCartsTable(now = new Date()): Promise<CartsTable> {
     : [];
   const customersById = new Map(customers.map((customer) => [customer.id, customer]));
 
+  // Carts have no shipping, payments or marketplace fees, so the gain is the subtotal minus item costs.
+  const profits = await getOrderProfits(visibleCarts.map((cart) => ({
+    id: cart.id,
+    status: 'pending',
+    createdAt: now,
+    currency: CART_CURRENCY,
+    total: summarizeCartSubtotal(cart.items.map((item) => ({
+      quantity: item.quantity,
+      unitPrice: item.unitPriceAtAdd,
+    }))).amount,
+    shipping: 0,
+    payments: [],
+    items: cart.items.map((item) => ({
+      id: item.id,
+      variantId: item.variant.id,
+      quantity: item.quantity,
+      unitPrice: item.unitPriceAtAdd ?? 0,
+      currency: CART_CURRENCY,
+      isGift: false,
+      cancellations: [],
+    })),
+  })));
+
   return {
     hasMore: carts.length > CARTS_TABLE_LIMIT,
     carts: visibleCarts.map((cart) => {
@@ -93,13 +120,15 @@ export async function getCartsTable(now = new Date()): Promise<CartsTable> {
         imageUrl: item.variant.mediaLinks[0]?.media.url ?? item.variant.product.mediaLinks[0]?.media.url ?? null,
       }));
 
+      const subtotal = summarizeCartSubtotal(items);
       return {
         id: cart.id,
         updatedAt: cart.updatedAt.toISOString(),
         status: getCartListStatus({ updatedAt: cart.updatedAt, items: cart.items }, cutoff),
         owner,
         items,
-        subtotal: summarizeCartSubtotal(items),
+        subtotal,
+        estimatedGain: subtotal.unpricedItems > 0 ? null : profits.get(cart.id)?.total ?? null,
       };
     }),
   };

@@ -22,6 +22,7 @@ export interface CartListRow {
   owner: CartListOwner | null;
   items: CartListItem[];
   subtotal: CartSubtotal;
+  estimatedGain: number | null;
 }
 
 export interface CartSubtotal {

@@ -33,6 +33,18 @@ function getOwnerLabel(owner: CartListRow['owner']) {
 export function CartsTable({ carts, hasMore }: Props) {
   const [selectedStatuses, setSelectedStatuses] = useState<Set<CartListStatus>>(() => new Set(CART_STATUSES));
   const visibleCarts = useMemo(() => carts.filter((cart) => selectedStatuses.has(cart.status)), [carts, selectedStatuses]);
+  const estimatedGain = useMemo(() => {
+    let amount = 0;
+    let unavailable = 0;
+    for (const cart of visibleCarts) {
+      if (cart.estimatedGain === null) {
+        unavailable += 1;
+      } else {
+        amount += cart.estimatedGain;
+      }
+    }
+    return { amount, unavailable };
+  }, [visibleCarts]);
 
   return (
     <div className="space-y-4">
@@ -42,6 +54,12 @@ export function CartsTable({ carts, hasMore }: Props) {
           <p className="mt-1 text-sm text-muted-foreground">
             {visibleCarts.length} shown{hasMore ? ' (only the first 200 carts are loaded)' : ''}. Subtotals use the unit price recorded when each item was added.
           </p>
+          {visibleCarts.length > 0 && (
+            <p className="mt-1 text-sm">
+              <span className="font-medium">Estimated gain: {formatCurrency(estimatedGain.amount)}</span>
+              {estimatedGain.unavailable > 0 && <span className="ml-1 text-muted-foreground">({estimatedGain.unavailable} unavailable)</span>}
+            </p>
+          )}
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -90,6 +108,7 @@ export function CartsTable({ carts, hasMore }: Props) {
                 <TableHead>Owner</TableHead>
                 <TableHead>Items</TableHead>
                 <TableHead>Subtotal</TableHead>
+                <TableHead>Estimated gain</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Last activity</TableHead>
               </TableRow>
@@ -136,6 +155,13 @@ export function CartsTable({ carts, hasMore }: Props) {
                             <span className="text-xs font-normal text-muted-foreground">({cart.subtotal.unpricedItems} without price)</span>
                           )}
                         </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="font-medium">
+                      {cart.estimatedGain === null ? (
+                        <span className="text-muted-foreground">Unavailable</span>
+                      ) : (
+                        formatCurrency(cart.estimatedGain)
                       )}
                     </TableCell>
                     <TableCell>
