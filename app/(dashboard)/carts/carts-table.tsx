@@ -52,7 +52,7 @@ export function CartsTable({ carts, hasMore }: Props) {
         <div>
           <h2 className="font-semibold">Carts with items</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {visibleCarts.length} shown{hasMore ? ' (only the first 200 carts are loaded)' : ''}. Subtotals use the unit price recorded when each item was added.
+            {visibleCarts.length} shown{hasMore ? ' (only the first 200 carts are loaded)' : ''}. Subtotals use the unit price recorded when each item was added, or the current retail price when none was recorded.
           </p>
           {visibleCarts.length > 0 && (
             <p className="mt-1 text-sm">

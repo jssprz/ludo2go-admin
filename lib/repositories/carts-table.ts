@@ -17,6 +17,33 @@ const primaryImage = {
   take: 1,
 } as const;
 
+// Same base retail price the customer cart and customer list use when an item has no recorded price.
+async function getCurrentRetailPrices(variantIds: string[], now: Date): Promise<Map<string, number>> {
+  const prices = new Map<string, number>();
+  if (variantIds.length === 0) return prices;
+  const rows = await prisma.price.findMany({
+    where: {
+      variantId: { in: variantIds },
+      currency: CART_CURRENCY,
+      type: 'retail',
+      active: true,
+      priceBookId: null,
+      channelId: null,
+      region: null,
+      AND: [
+        { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+        { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+      ],
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    select: { variantId: true, amount: true },
+  });
+  for (const row of rows) {
+    if (!prices.has(row.variantId)) prices.set(row.variantId, row.amount);
+  }
+  return prices;
+}
+
 function customerName(customer: { firstName: string | null; lastName: string | null; email: string }) {
   return [customer.firstName, customer.lastName].filter(Boolean).join(' ') || customer.email;
 }
@@ -77,6 +104,15 @@ export async function getCartsTable(now = new Date()): Promise<CartsTable> {
     : [];
   const customersById = new Map(customers.map((customer) => [customer.id, customer]));
 
+  const currentPrices = await getCurrentRetailPrices(
+    Array.from(new Set(visibleCarts.flatMap((cart) => cart.items
+      .filter((item) => item.unitPriceAtAdd === null)
+      .map((item) => item.variant.id)))),
+    now
+  );
+  const unitPriceOf = (item: { unitPriceAtAdd: number | null; variant: { id: string } }) =>
+    item.unitPriceAtAdd ?? currentPrices.get(item.variant.id) ?? null;
+
   // Carts have no shipping, payments or marketplace fees, so the gain is the subtotal minus item costs.
   const profits = await getOrderProfits(visibleCarts.map((cart) => ({
     id: cart.id,
@@ -85,7 +121,7 @@ export async function getCartsTable(now = new Date()): Promise<CartsTable> {
     currency: CART_CURRENCY,
     total: summarizeCartSubtotal(cart.items.map((item) => ({
       quantity: item.quantity,
-      unitPrice: item.unitPriceAtAdd,
+      unitPrice: unitPriceOf(item),
     }))).amount,
     shipping: 0,
     payments: [],
@@ -93,7 +129,7 @@ export async function getCartsTable(now = new Date()): Promise<CartsTable> {
       id: item.id,
       variantId: item.variant.id,
       quantity: item.quantity,
-      unitPrice: item.unitPriceAtAdd ?? 0,
+      unitPrice: unitPriceOf(item) ?? 0,
       currency: CART_CURRENCY,
       isGift: false,
       cancellations: [],
@@ -116,7 +152,7 @@ export async function getCartsTable(now = new Date()): Promise<CartsTable> {
         productName: item.variant.product.name,
         sku: item.variant.sku,
         quantity: item.quantity,
-        unitPrice: item.unitPriceAtAdd,
+        unitPrice: unitPriceOf(item),
         imageUrl: item.variant.mediaLinks[0]?.media.url ?? item.variant.product.mediaLinks[0]?.media.url ?? null,
       }));
 
