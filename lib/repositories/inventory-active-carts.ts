@@ -1,13 +1,12 @@
 import 'server-only';
 import { prisma } from '@jssprz/ludo2go-database';
-import { Prisma } from '@prisma/client';
 import { activeCartWhere, getCartActivityCutoff } from '../cart-activity';
+import { getVisitorCustomerIdentities } from './visitor-customer-identities';
 import {
   resolveCartCustomerId,
   type InventoryActiveCart,
   type InventoryActiveCartOwner,
   type InventoryActiveCarts,
-  type VisitorCustomerIdentity,
 } from '../inventory-active-carts';
 
 export const INVENTORY_ACTIVE_CARTS_LIMIT = 200;
@@ -52,19 +51,7 @@ export async function getInventoryActiveCarts(
   const visitorIds = Array.from(new Set(
     carts.filter((cart) => !cart.customerId && cart.visitorId).map((cart) => cart.visitorId!)
   ));
-  const identities = new Map<string, VisitorCustomerIdentity>();
-  if (visitorIds.length > 0) {
-    const rows = await prisma.$queryRaw<Array<{ visitorId: string; customerId: string; identifiedCount: number }>>(
-      Prisma.sql`SELECT s."visitorId", min(e."customerId") AS "customerId",
-        count(DISTINCT e."customerId")::int AS "identifiedCount"
-      FROM "Session" s JOIN "Event" e ON e."sessionId" = s."id"
-      WHERE e."customerId" IS NOT NULL AND s."visitorId" IN (${Prisma.join(visitorIds)})
-      GROUP BY s."visitorId"`
-    );
-    for (const row of rows) {
-      identities.set(row.visitorId, { customerId: row.customerId, identifiedCount: row.identifiedCount });
-    }
-  }
+  const identities = await getVisitorCustomerIdentities(visitorIds);
 
   const customerIds = Array.from(new Set(
     carts.map((cart) => resolveCartCustomerId(cart, identities)).filter((id): id is string => id !== null)

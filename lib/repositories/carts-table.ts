@@ -1,0 +1,106 @@
+import 'server-only';
+import { prisma } from '@jssprz/ludo2go-database';
+import { getCartActivityCutoff } from '../cart-activity';
+import { getCartListStatus, summarizeCartSubtotal, type CartListOwner, type CartsTable } from '../cart-list';
+import { resolveCartCustomerId } from '../inventory-active-carts';
+import { getVisitorCustomerIdentities } from './visitor-customer-identities';
+
+export const CARTS_TABLE_LIMIT = 200;
+
+const primaryImage = {
+  where: { role: 'primary', media: { kind: 'image' } },
+  select: { media: { select: { url: true } } },
+  orderBy: { sort: 'asc' },
+  take: 1,
+} as const;
+
+function customerName(customer: { firstName: string | null; lastName: string | null; email: string }) {
+  return [customer.firstName, customer.lastName].filter(Boolean).join(' ') || customer.email;
+}
+
+export async function getCartsTable(now = new Date()): Promise<CartsTable> {
+  const cutoff = getCartActivityCutoff(now);
+  const carts = await prisma.cart.findMany({
+    where: {
+      status: { in: ['active', 'abandoned'] },
+      items: { some: {} },
+    },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+    take: CARTS_TABLE_LIMIT + 1,
+    select: {
+      id: true,
+      updatedAt: true,
+      visitorId: true,
+      customerId: true,
+      items: {
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          quantity: true,
+          unitPriceAtAdd: true,
+          updatedAt: true,
+          variant: {
+            select: {
+              sku: true,
+              mediaLinks: primaryImage,
+              product: {
+                select: {
+                  name: true,
+                  mediaLinks: primaryImage,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const visitorIds = Array.from(new Set(
+    carts.filter((cart) => !cart.customerId && cart.visitorId).map((cart) => cart.visitorId!)
+  ));
+  const identities = await getVisitorCustomerIdentities(visitorIds);
+
+  const visibleCarts = carts.slice(0, CARTS_TABLE_LIMIT);
+  const customerIds = Array.from(new Set(
+    visibleCarts.map((cart) => resolveCartCustomerId(cart, identities)).filter((id): id is string => id !== null)
+  ));
+  const customers = customerIds.length > 0
+    ? await prisma.customer.findMany({
+      where: { id: { in: customerIds } },
+      select: { id: true, firstName: true, lastName: true, email: true },
+    })
+    : [];
+  const customersById = new Map(customers.map((customer) => [customer.id, customer]));
+
+  return {
+    hasMore: carts.length > CARTS_TABLE_LIMIT,
+    carts: visibleCarts.map((cart) => {
+      const customer = customersById.get(resolveCartCustomerId(cart, identities) ?? '');
+      let owner: CartListOwner | null = null;
+      if (customer) {
+        owner = { type: 'customer', id: customer.id, name: customerName(customer), email: customer.email };
+      } else if (cart.visitorId) {
+        owner = { type: 'visitor', id: cart.visitorId };
+      }
+
+      const items = cart.items.map((item) => ({
+        id: item.id,
+        productName: item.variant.product.name,
+        sku: item.variant.sku,
+        quantity: item.quantity,
+        unitPrice: item.unitPriceAtAdd,
+        imageUrl: item.variant.mediaLinks[0]?.media.url ?? item.variant.product.mediaLinks[0]?.media.url ?? null,
+      }));
+
+      return {
+        id: cart.id,
+        updatedAt: cart.updatedAt.toISOString(),
+        status: getCartListStatus({ updatedAt: cart.updatedAt, items: cart.items }, cutoff),
+        owner,
+        items,
+        subtotal: summarizeCartSubtotal(items),
+      };
+    }),
+  };
+}
