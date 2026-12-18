@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { TopItemsPanel } from '@/components/top-items-panel';
+import { topItemsByQuantity } from '@/lib/top-items';
 
 type OrderWithDetails = {
   id: string;
@@ -74,6 +76,13 @@ export function OrdersTable({ orders }: Props) {
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [selectedStatuses, setSelectedStatuses] = useState<Set<OrderStatus>>(() => new Set(ORDER_STATUSES.filter((status) => status !== 'cancelled')));
   const visibleOrders = useMemo(() => orders.filter((order) => selectedStatuses.has(order.status)), [orders, selectedStatuses]);
+  const topItems = useMemo(() => topItemsByQuantity(visibleOrders.flatMap((order) => order.items.map((item) => ({
+    variantId: item.variantId,
+    name: item.variant?.product?.name ?? item.variant?.sku ?? 'Unknown variant',
+    sku: item.variant?.sku ?? '',
+    imageUrl: item.variant?.mediaLinks?.[0]?.media.url ?? item.variant?.product?.mediaLinks?.[0]?.media.url ?? null,
+    quantity: item.quantity - item.cancellations.reduce((sum, cancellation) => sum + cancellation.quantity, 0),
+  })))), [visibleOrders]);
   const deliveredGainByCurrency = useMemo(() => {
     const totals = new Map<string, { amount: number; unavailable: number }>();
     for (const order of orders) {
@@ -181,6 +190,7 @@ export function OrdersTable({ orders }: Props) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <TopItemsPanel items={topItems} />
       {visibleOrders.length === 0 ? (
         <div className="border rounded-lg p-8 text-center text-muted-foreground">No orders match the selected statuses.</div>
       ) : (

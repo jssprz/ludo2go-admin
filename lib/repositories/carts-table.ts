@@ -149,6 +149,7 @@ export async function getCartsTable(now = new Date()): Promise<CartsTable> {
 
       const items = cart.items.map((item) => ({
         id: item.id,
+        variantId: item.variant.id,
         productName: item.variant.product.name,
         sku: item.variant.sku,
         quantity: item.quantity,

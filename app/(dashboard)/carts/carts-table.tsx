@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Filter } from 'lucide-react';
 import type { CartListRow, CartListStatus } from '@/lib/cart-list';
+import { topItemsByQuantity } from '@/lib/top-items';
+import { TopItemsPanel } from '@/components/top-items-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -33,6 +35,13 @@ function getOwnerLabel(owner: CartListRow['owner']) {
 export function CartsTable({ carts, hasMore }: Props) {
   const [selectedStatuses, setSelectedStatuses] = useState<Set<CartListStatus>>(() => new Set(CART_STATUSES));
   const visibleCarts = useMemo(() => carts.filter((cart) => selectedStatuses.has(cart.status)), [carts, selectedStatuses]);
+  const topItems = useMemo(() => topItemsByQuantity(visibleCarts.flatMap((cart) => cart.items.map((item) => ({
+    variantId: item.variantId,
+    name: item.productName,
+    sku: item.sku,
+    imageUrl: item.imageUrl,
+    quantity: item.quantity,
+  })))), [visibleCarts]);
   const estimatedGain = useMemo(() => {
     let amount = 0;
     let unavailable = 0;
@@ -95,6 +104,7 @@ export function CartsTable({ carts, hasMore }: Props) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <TopItemsPanel items={topItems} />
       {visibleCarts.length === 0 ? (
         <div className="border rounded-lg p-8 text-center text-muted-foreground">
           {carts.length === 0 ? 'No active or abandoned carts.' : 'No carts match the selected statuses.'}

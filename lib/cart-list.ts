@@ -8,6 +8,7 @@ export type CartListOwner =
 
 export interface CartListItem {
   id: string;
+  variantId: string;
   productName: string;
   sku: string;
   quantity: number;
