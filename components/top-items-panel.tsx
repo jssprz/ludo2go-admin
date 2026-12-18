@@ -10,7 +10,7 @@ export function TopItemsPanel({ items }: Props) {
   return (
     <div className="rounded-lg border p-4">
       <h2 className="font-semibold">Top items by quantity</h2>
-      <ol className="mt-2 grid gap-2 sm:grid-cols-3">
+      <ol className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
         {items.map((item, index) => (
           <li key={item.variantId} className="flex items-center gap-3 text-sm">
             <span className="w-4 text-muted-foreground">{index + 1}.</span>

@@ -15,7 +15,7 @@ export interface TopItem {
 }
 
 // Ranks variants by the total quantity across all rows; ties are ordered by name.
-export function topItemsByQuantity(items: TopItemCandidate[], limit = 3): TopItem[] {
+export function topItemsByQuantity(items: TopItemCandidate[], limit = 5): TopItem[] {
   const totals = new Map<string, TopItem>();
   for (const item of items) {
     if (item.quantity <= 0) continue;
