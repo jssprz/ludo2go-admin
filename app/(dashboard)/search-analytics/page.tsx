@@ -490,12 +490,12 @@ export default async function SearchAnalyticsPage({
       lastAt: lastAt.toISOString(),
     }))
     .sort((a, b) => b.count - a.count)
-    .slice(0, 30);
+    .slice(0, 50);
 
   // Searches with no recorded result clicks; searchRows is already sorted by count
   const zeroClickTermList = searchRows
     .filter((row) => row.count > 0 && row.clicks === 0)
-    .slice(0, 30)
+    .slice(0, 50)
     .map((row) => ({
       normalizedQuery: row.normalizedQuery,
       count: row.count,
