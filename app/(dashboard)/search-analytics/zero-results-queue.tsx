@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AlertTriangle, BookOpen, ExternalLink, Package, Search, Tags } from 'lucide-react';
 
 type ActionKey = 'synonym' | 'redirect' | 'product' | 'ranking';
@@ -32,39 +33,40 @@ const ACTION_DEFS: { key: ActionKey; label: string; Icon: React.ElementType }[] 
   { key: 'ranking',  label: 'Mejorar ranking',    Icon: Search },
 ];
 
-function loadState(id: string): ActionState {
+function loadState(storageKey: string): ActionState {
   try {
-    const raw = localStorage.getItem(`zero-action-${id}`);
+    const raw = localStorage.getItem(storageKey);
     if (raw) return JSON.parse(raw);
   } catch {}
   return { synonym: false, redirect: false, product: false, ranking: false, note: '', resolved: false };
 }
 
-function saveState(id: string, state: ActionState) {
-  localStorage.setItem(`zero-action-${id}`, JSON.stringify(state));
+function saveState(storageKey: string, state: ActionState) {
+  localStorage.setItem(storageKey, JSON.stringify(state));
 }
 
-function TermRow({ term }: { term: Term }) {
+function TermRow({ term, storagePrefix }: { term: Term; storagePrefix: string }) {
   const id = term.normalizedQuery ?? '__unknown__';
+  const storageKey = `${storagePrefix}-${id}`;
   const [state, setState] = useState<ActionState>({ synonym: false, redirect: false, product: false, ranking: false, note: '', resolved: false });
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    setState(loadState(id));
+    setState(loadState(storageKey));
     setLoaded(true);
-  }, [id]);
+  }, [storageKey]);
 
   function toggle(key: ActionKey) {
     const next = { ...state, [key]: !state[key] };
     next.resolved = ACTION_DEFS.every(({ key: k }) => next[k]);
     setState(next);
-    saveState(id, next);
+    saveState(storageKey, next);
   }
 
   function markResolved() {
     const next = { ...state, synonym: true, redirect: true, product: true, ranking: true, resolved: true };
     setState(next);
-    saveState(id, next);
+    saveState(storageKey, next);
   }
 
   if (!loaded) return null;
@@ -91,12 +93,12 @@ function TermRow({ term }: { term: Term }) {
         {ACTION_DEFS.map(({ key, label, Icon }) => (
           <div key={key} className="flex items-center gap-1.5">
             <Checkbox
-              id={`${id}-${key}`}
+              id={`${storageKey}-${key}`}
               checked={state[key]}
               onCheckedChange={() => toggle(key)}
               aria-label={`${label} para "${term.normalizedQuery}"`}
             />
-            <Label htmlFor={`${id}-${key}`} className="flex items-center gap-1 text-xs cursor-pointer text-muted-foreground">
+            <Label htmlFor={`${storageKey}-${key}`} className="flex items-center gap-1 text-xs cursor-pointer text-muted-foreground">
               <Icon className="h-3 w-3" />
               {label}
             </Label>
@@ -107,7 +109,17 @@ function TermRow({ term }: { term: Term }) {
   );
 }
 
-export function ZeroResultsQueue({ terms }: { terms: Term[] }) {
+export function SearchActionQueue({
+  terms,
+  title,
+  description,
+  storagePrefix,
+}: {
+  terms: Term[];
+  title: string;
+  description: string;
+  storagePrefix: string;
+}) {
   const [showResolved, setShowResolved] = useState(false);
 
   const totalRate = terms.length > 0
@@ -123,7 +135,7 @@ export function ZeroResultsQueue({ terms }: { terms: Term[] }) {
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-500" />
             <CardTitle className="text-base">
-              Cola de acción — búsquedas sin resultados
+              {title}
             </CardTitle>
           </div>
           <Badge className="bg-amber-100 text-amber-800 text-sm font-bold px-2">
@@ -132,18 +144,69 @@ export function ZeroResultsQueue({ terms }: { terms: Term[] }) {
         </div>
         <CardDescription className="flex items-center gap-2 mt-1">
           <BookOpen className="h-3.5 w-3.5" />
-          Para cada término: marca las acciones tomadas. Estado guardado en este navegador.
-          Acciones sugeridas: agregar sinónimo en el buscador · crear redirección · evaluar crear producto · ajustar ranking.
+          {description}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
         {terms.map((term) => (
-          <TermRow key={term.normalizedQuery ?? '__unknown__'} term={term} />
+          <TermRow key={term.normalizedQuery ?? '__unknown__'} term={term} storagePrefix={storagePrefix} />
         ))}
         <p className="text-xs text-muted-foreground pt-1">
           * Estado persistido en localStorage. Para persistencia multi-usuario se requiere schema adicional.
         </p>
       </CardContent>
     </Card>
+  );
+}
+
+export function SearchActionTabs({
+  zeroResultsTerms,
+  zeroClickTerms,
+}: {
+  zeroResultsTerms: Term[];
+  zeroClickTerms: Term[];
+}) {
+  const tabs = [
+    {
+      value: 'zero-results',
+      label: 'Sin resultados',
+      terms: zeroResultsTerms,
+      title: 'Cola de acción — búsquedas sin resultados',
+      description: 'Para cada término: marca las acciones tomadas. Estado guardado en este navegador. Acciones sugeridas: agregar sinónimo en el buscador · crear redirección · evaluar crear producto · ajustar ranking.',
+      storagePrefix: 'zero-action',
+    },
+    {
+      value: 'zero-clicks',
+      label: 'Sin clics',
+      terms: zeroClickTerms,
+      title: 'Cola de acción — búsquedas sin clics',
+      description: 'Búsquedas sin clics en ningún resultado. Para cada término: marca las acciones tomadas. Estado guardado en este navegador. Acciones sugeridas: agregar sinónimo en el buscador · crear redirección · evaluar crear producto · ajustar ranking.',
+      storagePrefix: 'zero-click-action',
+    },
+  ].filter((tab) => tab.terms.length > 0);
+
+  if (tabs.length === 0) return null;
+
+  return (
+    <Tabs defaultValue={tabs[0].value}>
+      <TabsList>
+        {tabs.map((tab) => (
+          <TabsTrigger key={tab.value} value={tab.value} className="gap-2">
+            {tab.label}
+            <Badge variant="secondary" className="text-xs">{tab.terms.length}</Badge>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {tabs.map((tab) => (
+        <TabsContent key={tab.value} value={tab.value}>
+          <SearchActionQueue
+            terms={tab.terms}
+            title={tab.title}
+            description={tab.description}
+            storagePrefix={tab.storagePrefix}
+          />
+        </TabsContent>
+      ))}
+    </Tabs>
   );
 }

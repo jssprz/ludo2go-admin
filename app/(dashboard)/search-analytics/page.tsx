@@ -6,7 +6,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { cookies } from 'next/headers';
 import { GroupedQueryTable } from './grouped-query-table';
 import { PeriodSelector, DeltaBadge } from './period-selector';
-import { ZeroResultsQueue } from './zero-results-queue';
+import { SearchActionTabs } from './zero-results-queue';
 import {
   ADMIN_TIME_ZONE_COOKIE,
   formatDateInTimeZone,
@@ -492,7 +492,16 @@ export default async function SearchAnalyticsPage({
     .sort((a, b) => b.count - a.count)
     .slice(0, 30);
 
-  // Build clicks-per-normalizedQuery map from typeahead_result_click events
+  // Searches with no recorded result clicks; searchRows is already sorted by count
+  const zeroClickTermList = searchRows
+    .filter((row) => row.count > 0 && row.clicks === 0)
+    .slice(0, 30)
+    .map((row) => ({
+      normalizedQuery: row.normalizedQuery,
+      count: row.count,
+      lastAt: row.lastAt.toISOString(),
+    }));
+
   const typeaheadClicksByNormalizedQuery = new Map<string, number>();
   for (const clickEvent of typeaheadClickEvents) {
     const key = getClickSourceQuery(clickEvent.properties);
@@ -739,10 +748,8 @@ export default async function SearchAnalyticsPage({
         </Card>
       </div>
 
-      {/* Zero-results action queue */}
-      {zeroResultTermList.length > 0 && (
-        <ZeroResultsQueue terms={zeroResultTermList} />
-      )}
+      {/* Action queues: zero-results and zero-click tabs */}
+      <SearchActionTabs zeroResultsTerms={zeroResultTermList} zeroClickTerms={zeroClickTermList} />
 
       <Card>
         <CardHeader>

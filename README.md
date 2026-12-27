@@ -168,6 +168,7 @@ in the editor, while **Save and Exit** saves and returns to the previous page.
 | `/inventory` | Stock levels per location |
 | `/prices` | Pricing management |
 | `/orders` | Order management |
+| `/orders/mercadolibre` | Manual entry form for Mercado Libre orders |
 | `/carts` | Active and abandoned carts with items, subtotal and estimated gain (read-only) |
 | `/purchase-orders` | Purchase order management |
 | `/customers` | Customer accounts |
@@ -193,6 +194,27 @@ in the editor, while **Save and Exit** saves and returns to the previous page.
 | `/presale` | Pre-sale management |
 | `/external-trending` | Competitor best-seller tracker |
 | `/admin-users` | Admin user management |
+
+The **Carts** and **Orders** pages show a top-items panel above their tables. It ranks
+variants by total quantity across the rows currently visible in the table (top 5, ties
+sorted by name).
+
+Carts without a recorded unit price (`unitPriceAtAdd`) use the current base retail price
+for their subtotal and estimated gain, matching the customer cart view.
+
+### Inventory ABC classification
+
+The `/inventory` page assigns each variant an ABC grade based on its CLP sales revenue
+(quantity × unit price) over the last 365 days. Cancelled orders are excluded.
+
+- Variants are ranked by revenue, highest first.
+- **A**: variants that make up the first 80% of total revenue (the variant that crosses 80% is included).
+- **B**: variants from 80% up to 95% of total revenue.
+- **C**: the remaining variants, plus variants with no CLP sales.
+
+The grade is shown in the table's ABC column and can be filtered (All, A, B, C). Within
+each replenishment priority and cart-pressure group, rows are sorted by grade (A first).
+Grades are recalculated on each page load.
 
 ## External Trending
 
