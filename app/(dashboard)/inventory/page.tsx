@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { StockTrendChart } from './stock-trend-chart';
 import { PurchaseOrderStatus } from '@prisma/client';
 import { activeCartWhere, getCartActivityCutoff } from '@/lib/cart-activity';
+import { getOutOfStockWaitingBySku } from '@/lib/out-of-stock-waiting';
 
 export const metadata = { title: 'Inventario' };
 
@@ -247,6 +248,8 @@ export default async function InventoryPage() {
     activeCartItems.map((item) => [item.variantId, item._sum.quantity ?? 0])
   );
 
+  const waitingBySku = await getOutOfStockWaitingBySku();
+
   const recommendations = variants.map((variant) => {
     const lastPurchase = latestPurchaseByVariant.get(variant.id);
     const costPrice = lastPurchase
@@ -262,6 +265,7 @@ export default async function InventoryPage() {
       weeklySales,
       abcGrade: abcGrades.get(variant.id) ?? 'C',
       inCartsQuantity: inCartsByVariant.get(variant.id) ?? 0,
+      outOfStockWaiting: waitingBySku.get(variant.sku)?.waiting ?? 0,
       incoming: incomingByVariant.get(variant.id) ?? 0,
       leadTimeDays: supplier?.leadTimeDays ?? 14,
       supplierId: supplier?.id ?? null,

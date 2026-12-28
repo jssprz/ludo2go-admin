@@ -165,7 +165,7 @@ in the editor, while **Save and Exit** saves and returns to the previous page.
 |---|---|
 | `/products` | Product catalog management |
 | `/variants` | Product variant management |
-| `/inventory` | Stock levels per location |
+| `/inventory` | Stock levels per location, plus cart demand and out-of-stock waiting counts per variant |
 | `/prices` | Pricing management |
 | `/orders` | Order management |
 | `/orders/mercadolibre` | Manual entry form for Mercado Libre orders |
@@ -190,7 +190,7 @@ in the editor, while **Save and Exit** saves and returns to the previous page.
 | `/recommendation-profiles` | Match-tool recommendation profiles |
 | `/match-tool-analytics` | Match tool usage analytics |
 | `/search-analytics` | Search query analytics |
-| `/early-access` | Early access product management |
+| `/early-access` | Early access product management, including a per-variant summary of out-of-stock variant registrations |
 | `/presale` | Pre-sale management |
 | `/external-trending` | Competitor best-seller tracker |
 | `/admin-users` | Admin user management |

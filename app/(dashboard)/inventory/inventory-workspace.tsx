@@ -28,6 +28,7 @@ type Recommendation = {
   weeklySales: number[];
   abcGrade: 'A' | 'B' | 'C';
   inCartsQuantity: number;
+  outOfStockWaiting: number;
   incoming: number;
   leadTimeDays: number;
   supplierId: string | null;
@@ -301,7 +302,7 @@ export function InventoryWorkspace({ recommendations, locations, children }: Pro
                 <TableHead>Product / SKU</TableHead>
                 <TableHead>ABC</TableHead>
                 <TableHead className="text-right">Available</TableHead>
-                <TableHead className="text-right">In active carts</TableHead>
+                <TableHead className="text-right">In active carts / waiting</TableHead>
                 <TableHead className="text-right">Incoming</TableHead>
                 <TableHead className="text-right">Sales/week</TableHead>
                 <TableHead className="text-right">Days of cover</TableHead>
@@ -377,6 +378,13 @@ export function InventoryWorkspace({ recommendations, locations, children }: Pro
                               watch={row.cartPressure}
                             />
                           ) : '—'}
+                          {row.outOfStockWaiting > 0 && (
+                            <div className="mt-1">
+                              <Badge variant="outline" title="Registered for the out-of-stock alert and no order of this variant since">
+                                {row.outOfStockWaiting} · Waiting
+                              </Badge>
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="text-right">{row.incoming}</TableCell>
                         <TableCell className="text-right">{row.salesPerWeek.toFixed(1)}</TableCell>
