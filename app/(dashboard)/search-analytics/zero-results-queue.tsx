@@ -8,6 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AlertTriangle, BookOpen, ExternalLink, Package, Search, Tags } from 'lucide-react';
+import { MonthlyCtrSparkline } from './monthly-ctr-sparkline';
 
 type ActionKey = 'synonym' | 'redirect' | 'product' | 'ranking';
 
@@ -24,6 +25,7 @@ type Term = {
   normalizedQuery: string | null;
   count: number;
   lastAt: string;
+  monthlyCtr: Array<number | null>;
 };
 
 const ACTION_DEFS: { key: ActionKey; label: string; Icon: React.ElementType }[] = [
@@ -45,7 +47,7 @@ function saveState(storageKey: string, state: ActionState) {
   localStorage.setItem(storageKey, JSON.stringify(state));
 }
 
-function TermRow({ term, storagePrefix }: { term: Term; storagePrefix: string }) {
+function TermRow({ term, storagePrefix, monthLabels }: { term: Term; storagePrefix: string; monthLabels: string[] }) {
   const id = term.normalizedQuery ?? '__unknown__';
   const storageKey = `${storagePrefix}-${id}`;
   const [state, setState] = useState<ActionState>({ synonym: false, redirect: false, product: false, ranking: false, note: '', resolved: false });
@@ -82,6 +84,7 @@ function TermRow({ term, storagePrefix }: { term: Term; storagePrefix: string })
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <Badge variant="secondary" className="text-xs">{term.count}×</Badge>
+          <MonthlyCtrSparkline values={term.monthlyCtr} labels={monthLabels} />
           {!state.resolved && (
             <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={markResolved}>
               Marcar todo
@@ -114,11 +117,13 @@ export function SearchActionQueue({
   title,
   description,
   storagePrefix,
+  monthLabels,
 }: {
   terms: Term[];
   title: string;
   description: string;
   storagePrefix: string;
+  monthLabels: string[];
 }) {
   const [showResolved, setShowResolved] = useState(false);
 
@@ -149,7 +154,7 @@ export function SearchActionQueue({
       </CardHeader>
       <CardContent className="space-y-2">
         {terms.map((term) => (
-          <TermRow key={term.normalizedQuery ?? '__unknown__'} term={term} storagePrefix={storagePrefix} />
+          <TermRow key={term.normalizedQuery ?? '__unknown__'} term={term} storagePrefix={storagePrefix} monthLabels={monthLabels} />
         ))}
         <p className="text-xs text-muted-foreground pt-1">
           * Estado persistido en localStorage. Para persistencia multi-usuario se requiere schema adicional.
@@ -162,9 +167,11 @@ export function SearchActionQueue({
 export function SearchActionTabs({
   zeroResultsTerms,
   zeroClickTerms,
+  monthLabels,
 }: {
   zeroResultsTerms: Term[];
   zeroClickTerms: Term[];
+  monthLabels: string[];
 }) {
   const tabs = [
     {
@@ -204,6 +211,7 @@ export function SearchActionTabs({
             title={tab.title}
             description={tab.description}
             storagePrefix={tab.storagePrefix}
+            monthLabels={monthLabels}
           />
         </TabsContent>
       ))}

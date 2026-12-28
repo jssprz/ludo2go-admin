@@ -268,6 +268,28 @@ function getInclusiveDaySpan(start: Date, end: Date): number {
   return Math.max(1, Math.floor((endUtc - startUtc) / 86_400_000) + 1);
 }
 
+function getMonthKey(date: Date): string {
+  return date.toISOString().slice(0, 7);
+}
+
+function incrementNestedCount(map: Map<string, Map<string, number>>, key: string, month: string) {
+  const inner = map.get(key) ?? new Map<string, number>();
+  inner.set(month, (inner.get(month) ?? 0) + 1);
+  map.set(key, inner);
+}
+
+function getMonthlyCtr(
+  searchesByMonth: Map<string, number> | undefined,
+  clicksByMonth: Map<string, number> | undefined,
+  monthKeys: string[],
+): Array<number | null> {
+  return monthKeys.map((month) => {
+    const searches = searchesByMonth?.get(month) ?? 0;
+    if (searches === 0) return null;
+    return ((clicksByMonth?.get(month) ?? 0) / searches) * 100;
+  });
+}
+
 export default async function SearchAnalyticsPage({
   searchParams,
 }: {
@@ -297,7 +319,7 @@ export default async function SearchAnalyticsPage({
     }),
     prisma.event.findMany({
       where: { eventType: 'search_result_click' as EventType, ...periodFilter },
-      select: { properties: true },
+      select: { occurredAt: true, properties: true },
     }),
     prisma.event.findMany({
       where: { eventType: 'typeahead_performed' as EventType, ...periodFilter },
@@ -306,7 +328,7 @@ export default async function SearchAnalyticsPage({
     }),
     prisma.event.findMany({
       where: { eventType: 'typeahead_result_click' as EventType, ...periodFilter },
-      select: { properties: true },
+      select: { occurredAt: true, properties: true },
     }),
     prisma.event.findMany({
       where: { eventType: 'add_to_cart' as EventType, ...periodFilter },
@@ -337,10 +359,12 @@ export default async function SearchAnalyticsPage({
 
   // Build clicks-per-normalizedQuery map from search_result_click events
   const clicksByNormalizedQuery = new Map<string, number>();
+  const clickMonthlyByTerm = new Map<string, Map<string, number>>();
   for (const clickEvent of clickEvents) {
     const key = getClickSourceQuery(clickEvent.properties);
     if (!key) continue;
     clicksByNormalizedQuery.set(key, (clicksByNormalizedQuery.get(key) ?? 0) + 1);
+    incrementNestedCount(clickMonthlyByTerm, key, getMonthKey(clickEvent.occurredAt));
   }
 
   const searchTermStats = new Map<
@@ -353,6 +377,7 @@ export default async function SearchAnalyticsPage({
       rawQueryCounts: Map<string, number>;
     }
   >();
+  const searchMonthlyByTerm = new Map<string, Map<string, number>>();
   const searchByDay = new Map<string, number>();
   const searchByWeek = new Map<string, number>();
   const weekdaySearchByDay = new Map<string, number>();
@@ -396,6 +421,7 @@ export default async function SearchAnalyticsPage({
 
     const weekKey = getWeekKey(searchEvent.occurredAt);
     searchByWeek.set(weekKey, (searchByWeek.get(weekKey) ?? 0) + 1);
+    incrementNestedCount(searchMonthlyByTerm, normalizedQuery?.toLowerCase() ?? '', getMonthKey(searchEvent.occurredAt));
 
     const dayOfWeek = searchEvent.occurredAt.getUTCDay();
     if (dayOfWeek >= 1 && dayOfWeek <= 5) {
@@ -411,6 +437,7 @@ export default async function SearchAnalyticsPage({
     }
   }
 
+  const searchMonthKeys = Array.from(new Set(searchEvents.map((event) => getMonthKey(event.occurredAt)))).slice(-12);
   const searchRows = Array.from(searchTermStats.entries())
     .map(([key, stats]) => {
       const activeDays = getInclusiveDaySpan(stats.firstAt, stats.lastAt);
@@ -484,11 +511,16 @@ export default async function SearchAnalyticsPage({
     }
   }
   const zeroResultTermList = Array.from(zeroResultTerms.entries())
-    .map(([key, { count, lastAt }]) => ({
-      normalizedQuery: key === '__unknown__' ? null : key,
-      count,
-      lastAt: lastAt.toISOString(),
-    }))
+    .map(([key, { count, lastAt }]) => {
+      const normalizedQuery = key === '__unknown__' ? null : key;
+      const termKey = normalizedQuery?.toLowerCase() ?? '';
+      return {
+        normalizedQuery,
+        count,
+        lastAt: lastAt.toISOString(),
+        monthlyCtr: getMonthlyCtr(searchMonthlyByTerm.get(termKey), clickMonthlyByTerm.get(termKey), searchMonthKeys),
+      };
+    })
     .sort((a, b) => b.count - a.count)
     .slice(0, 50);
 
@@ -496,17 +528,23 @@ export default async function SearchAnalyticsPage({
   const zeroClickTermList = searchRows
     .filter((row) => row.count > 0 && row.clicks === 0)
     .slice(0, 50)
-    .map((row) => ({
-      normalizedQuery: row.normalizedQuery,
-      count: row.count,
-      lastAt: row.lastAt.toISOString(),
-    }));
+    .map((row) => {
+      const termKey = row.normalizedQuery?.toLowerCase() ?? '';
+      return {
+        normalizedQuery: row.normalizedQuery,
+        count: row.count,
+        lastAt: row.lastAt.toISOString(),
+        monthlyCtr: getMonthlyCtr(searchMonthlyByTerm.get(termKey), clickMonthlyByTerm.get(termKey), searchMonthKeys),
+      };
+    });
 
+  const typeaheadClickMonthlyByTerm = new Map<string, Map<string, number>>();
   const typeaheadClicksByNormalizedQuery = new Map<string, number>();
   for (const clickEvent of typeaheadClickEvents) {
     const key = getClickSourceQuery(clickEvent.properties);
     if (!key) continue;
     typeaheadClicksByNormalizedQuery.set(key, (typeaheadClicksByNormalizedQuery.get(key) ?? 0) + 1);
+    incrementNestedCount(typeaheadClickMonthlyByTerm, key, getMonthKey(clickEvent.occurredAt));
   }
 
   const typeaheadTermStats = new Map<
@@ -519,6 +557,7 @@ export default async function SearchAnalyticsPage({
       rawQueryCounts: Map<string, number>;
     }
   >();
+  const typeaheadMonthlyByTerm = new Map<string, Map<string, number>>();
   const typeaheadByDay = new Map<string, number>();
   const typeaheadByWeek = new Map<string, number>();
   const weekdayTypeaheadByDay = new Map<string, number>();
@@ -562,6 +601,7 @@ export default async function SearchAnalyticsPage({
 
     const weekKey = getWeekKey(typeaheadEvent.occurredAt);
     typeaheadByWeek.set(weekKey, (typeaheadByWeek.get(weekKey) ?? 0) + 1);
+    incrementNestedCount(typeaheadMonthlyByTerm, normalizedQuery?.toLowerCase() ?? '', getMonthKey(typeaheadEvent.occurredAt));
 
     const dayOfWeek = typeaheadEvent.occurredAt.getUTCDay();
     if (dayOfWeek >= 1 && dayOfWeek <= 5) {
@@ -577,6 +617,7 @@ export default async function SearchAnalyticsPage({
     }
   }
 
+  const typeaheadMonthKeys = Array.from(new Set(typeaheadEvents.map((event) => getMonthKey(event.occurredAt)))).slice(-12);
   const typeaheadRows = Array.from(typeaheadTermStats.entries())
     .map(([key, stats]) => {
       const activeDays = getInclusiveDaySpan(stats.firstAt, stats.lastAt);
@@ -749,7 +790,7 @@ export default async function SearchAnalyticsPage({
       </div>
 
       {/* Action queues: zero-results and zero-click tabs */}
-      <SearchActionTabs zeroResultsTerms={zeroResultTermList} zeroClickTerms={zeroClickTermList} />
+      <SearchActionTabs zeroResultsTerms={zeroResultTermList} zeroClickTerms={zeroClickTermList} monthLabels={searchMonthKeys} />
 
       <Card>
         <CardHeader>
@@ -776,7 +817,13 @@ export default async function SearchAnalyticsPage({
               ...row,
               firstAtLabel: formatDateTime(row.firstAt, locale, timeZone),
               lastAtLabel: formatDateTime(row.lastAt, locale, timeZone),
+              monthlyCtr: getMonthlyCtr(
+                searchMonthlyByTerm.get(row.normalizedQuery?.toLowerCase() ?? ''),
+                clickMonthlyByTerm.get(row.normalizedQuery?.toLowerCase() ?? ''),
+                searchMonthKeys,
+              ),
             }))}
+            monthLabels={searchMonthKeys}
             unknownTermLabel={td('searches.unknownTerm')}
             emptyLabel={td('searches.empty')}
             detailsLabel={'Valores diferentes de Consulta original'}
@@ -793,6 +840,7 @@ export default async function SearchAnalyticsPage({
               lastDatetime: td('searches.table.lastDatetime'),
               avgDaily: td('searches.table.avgDaily'),
               avgWeekly: td('searches.table.avgWeekly'),
+              monthlyCtr: 'CTR mensual',
             }}
           />
         </CardContent>
@@ -903,7 +951,13 @@ export default async function SearchAnalyticsPage({
               ...row,
               firstAtLabel: formatDateTime(row.firstAt, locale, timeZone),
               lastAtLabel: formatDateTime(row.lastAt, locale, timeZone),
+              monthlyCtr: getMonthlyCtr(
+                typeaheadMonthlyByTerm.get(row.normalizedQuery?.toLowerCase() ?? ''),
+                typeaheadClickMonthlyByTerm.get(row.normalizedQuery?.toLowerCase() ?? ''),
+                typeaheadMonthKeys,
+              ),
             }))}
+            monthLabels={typeaheadMonthKeys}
             unknownTermLabel={td('typeaheads.unknownTerm')}
             emptyLabel={td('typeaheads.empty')}
             detailsLabel={'Valores diferentes de Consulta original'}
@@ -920,6 +974,7 @@ export default async function SearchAnalyticsPage({
               lastDatetime: td('typeaheads.table.lastDatetime'),
               avgDaily: td('typeaheads.table.avgDaily'),
               avgWeekly: td('typeaheads.table.avgWeekly'),
+              monthlyCtr: 'CTR mensual',
             }}
           />
         </CardContent>

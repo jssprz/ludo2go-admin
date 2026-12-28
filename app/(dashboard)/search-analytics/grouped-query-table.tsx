@@ -10,6 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
+import { MonthlyCtrSparkline } from './monthly-ctr-sparkline';
 
 type GroupedQueryRow = {
   key: string;
@@ -24,6 +25,7 @@ type GroupedQueryRow = {
   lastAtLabel: string;
   avgDaily: number;
   avgWeekly: number;
+  monthlyCtr: Array<number | null>;
   distinctRawQueryCount: number;
   rawQueryVariants: Array<{
     value: string;
@@ -33,6 +35,7 @@ type GroupedQueryRow = {
 
 type Props = {
   rows: GroupedQueryRow[];
+  monthLabels: string[];
   unknownTermLabel: string;
   emptyLabel: string;
   detailsLabel: string;
@@ -49,11 +52,13 @@ type Props = {
     lastDatetime: string;
     avgDaily: string;
     avgWeekly: string;
+    monthlyCtr: string;
   };
 };
 
 export function GroupedQueryTable({
   rows,
+  monthLabels,
   unknownTermLabel,
   emptyLabel,
   detailsLabel,
@@ -95,6 +100,7 @@ export function GroupedQueryTable({
           <TableHead>{headers.lastDatetime}</TableHead>
           <TableHead className="text-right">{headers.avgDaily}</TableHead>
           <TableHead className="text-right">{headers.avgWeekly}</TableHead>
+          <TableHead>{headers.monthlyCtr}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -127,10 +133,13 @@ export function GroupedQueryTable({
                   <TableCell>{row.lastAtLabel}</TableCell>
                   <TableCell className="text-right">{row.avgDaily.toFixed(2)}</TableCell>
                   <TableCell className="text-right">{row.avgWeekly.toFixed(2)}</TableCell>
+                  <TableCell>
+                    <MonthlyCtrSparkline values={row.monthlyCtr} labels={monthLabels} />
+                  </TableCell>
                 </TableRow>
                 {isExpanded && (
                   <TableRow className="bg-muted/30">
-                    <TableCell colSpan={11} className="text-sm">
+                    <TableCell colSpan={12} className="text-sm">
                       <p className="font-medium">
                         {detailsLabel}: {row.distinctRawQueryCount}
                       </p>
@@ -152,7 +161,7 @@ export function GroupedQueryTable({
           })
         ) : (
           <TableRow>
-            <TableCell colSpan={11} className="text-center text-muted-foreground">
+            <TableCell colSpan={12} className="text-center text-muted-foreground">
               {emptyLabel}
             </TableCell>
           </TableRow>
