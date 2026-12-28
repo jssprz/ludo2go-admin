@@ -216,6 +216,16 @@ The grade is shown in the table's ABC column and can be filtered (All, A, B, C).
 each replenishment priority and cart-pressure group, rows are sorted by grade (A first).
 Grades are recalculated on each page load.
 
+### Restock notifications
+
+When a variant's available stock (`onHand - reserved`, summed across locations) goes from zero to
+a positive value, the app emails every waiting out-of-stock registrant (in `EarlyAccessEmail`, with no order of
+that variant since registering) and every customer who has that variant in their wishlist. The check runs
+after the stock write in the variant edit form (`PUT /api/variants/[id]`), `PATCH /api/inventory/[id]`, and
+purchase order receipt (`POST /api/purchase-orders/[id]/receive`). Stock transfers between locations don't
+change the total, so they don't trigger emails. Sending requires `RESEND_API_KEY`; failures are logged and never
+fail the stock update.
+
 ## External Trending
 
 Supplier authentication, database persistence, and setup for Opportunities are documented in

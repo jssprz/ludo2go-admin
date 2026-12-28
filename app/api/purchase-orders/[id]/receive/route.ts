@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@jssprz/ludo2go-database';
 import { auth } from '@/lib/auth';
+import { getAvailableByVariant, notifyRestockedVariants } from '@/lib/restock-notifications';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -76,6 +77,9 @@ export async function POST(request: Request, { params }: RouteContext) {
       }
     }
 
+    const receivedVariantIds = Array.from(new Set(validItems.map((recv) => itemMap.get(recv.itemId)!.variantId)));
+    const previousAvailable = await getAvailableByVariant(receivedVariantIds);
+
     const [updatedOrder] = await prisma.$transaction(async (tx) => {
       // 1. Update quantityReceived on each item and upsert inventory
       for (const recv of validItems) {
@@ -141,6 +145,8 @@ export async function POST(request: Request, { params }: RouteContext) {
 
       return [updated];
     });
+
+    await notifyRestockedVariants(previousAvailable);
 
     return NextResponse.json(updatedOrder);
   } catch (error) {

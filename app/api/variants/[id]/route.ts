@@ -3,6 +3,7 @@ import { prisma } from '@jssprz/ludo2go-database';
 import { PriceType, PriceCurrency } from '@prisma/client';
 import { auth } from '@/lib/auth';
 import { buildCreateAuditFields, buildUpdateAuditFields, getAdminUserIdFromSession } from '@/lib/admin-audit';
+import { getAvailableByVariant, notifyRestockedVariants } from '@/lib/restock-notifications';
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -238,6 +239,7 @@ export async function PUT(
     // Handle inventory updates
     if (body.inventory && typeof body.inventory === 'object') {
       const inventoryData = body.inventory as Record<string, { onHand: number; reserved: number }>;
+      const previousAvailable = await getAvailableByVariant([id]);
 
       for (const [locationId, stock] of Object.entries(inventoryData)) {
         // Check if inventory record exists
@@ -276,6 +278,8 @@ export async function PUT(
           });
         }
       }
+
+      await notifyRestockedVariants(previousAvailable);
     }
 
     return NextResponse.json({

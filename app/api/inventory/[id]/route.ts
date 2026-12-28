@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@jssprz/ludo2go-database';
 import { auth } from '@/lib/auth';
+import { getAvailableByVariant, notifyRestockedVariants } from '@/lib/restock-notifications';
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -67,6 +68,8 @@ export async function PATCH(
       );
     }
 
+    const previousAvailable = await getAvailableByVariant([variantId]);
+
     // Upsert inventory record
     const inventory = await prisma.inventory.upsert({
       where: {
@@ -86,6 +89,8 @@ export async function PATCH(
         reserved,
       },
     });
+
+    await notifyRestockedVariants(previousAvailable);
 
     return NextResponse.json(inventory);
   } catch (error: any) {

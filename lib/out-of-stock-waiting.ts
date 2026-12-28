@@ -8,30 +8,39 @@ export type OutOfStockWaitingStats = {
   waiting: number;
 };
 
+export type OutOfStockRegistration = {
+  sku: string;
+  email: string;
+  /** True while the registrant has not ordered the variant since registering. */
+  waiting: boolean;
+};
+
 /**
- * Summarizes out-of-stock-variant registrations per variant SKU.
+ * Lists out-of-stock-variant registrations, optionally limited to some SKUs.
  * A registration is "waiting" while its email has not ordered that variant since registering.
  */
-export async function getOutOfStockWaitingBySku(): Promise<Map<string, OutOfStockWaitingStats>> {
+export async function getOutOfStockRegistrations(skus?: string[]): Promise<OutOfStockRegistration[]> {
   const registrations = await prisma.earlyAccessEmail.findMany({
     where: { source: { startsWith: OUT_OF_STOCK_VARIANT_PREFIX } },
     select: { email: true, source: true, createdAt: true },
   });
 
-  const stats = new Map<string, OutOfStockWaitingStats>();
-  if (registrations.length === 0) return stats;
-
   const skuOf = (source: string | null) => (source ?? '').slice(OUT_OF_STOCK_VARIANT_PREFIX.length);
-  const skus = Array.from(new Set(registrations.map((r) => skuOf(r.source))));
+  const selected = skus
+    ? registrations.filter((r) => skus.includes(skuOf(r.source)))
+    : registrations;
+  if (selected.length === 0) return [];
+
+  const registeredSkus = Array.from(new Set(selected.map((r) => skuOf(r.source))));
   const variants = await prisma.productVariant.findMany({
-    where: { sku: { in: skus } },
+    where: { sku: { in: registeredSkus } },
     select: { id: true, sku: true },
   });
   const variantIdBySku = new Map(variants.map((v) => [v.sku, v.id]));
 
-  const earliest = registrations.reduce(
+  const earliest = selected.reduce(
     (min, r) => (r.createdAt < min ? r.createdAt : min),
-    registrations[0].createdAt
+    selected[0].createdAt
   );
   const orderItems = await prisma.orderItem.findMany({
     where: {
@@ -51,19 +60,27 @@ export async function getOutOfStockWaitingBySku(): Promise<Map<string, OutOfStoc
     lastOrderAt.set(key, Math.max(lastOrderAt.get(key) ?? 0, item.order.createdAt.getTime()));
   }
 
-  for (const registration of registrations) {
+  return selected.map((registration) => {
     const sku = skuOf(registration.source);
     const variantId = variantIdBySku.get(sku);
-    const row = stats.get(sku) ?? { registrations: 0, waiting: 0 };
-    row.registrations++;
     const lastOrder = variantId
       ? lastOrderAt.get(`${variantId}|${registration.email.toLowerCase()}`)
       : undefined;
-    if (lastOrder === undefined || lastOrder <= registration.createdAt.getTime()) {
-      row.waiting++;
-    }
-    stats.set(sku, row);
-  }
+    const waiting = lastOrder === undefined || lastOrder <= registration.createdAt.getTime();
+    return { sku, email: registration.email, waiting };
+  });
+}
 
+/**
+ * Summarizes out-of-stock-variant registrations per variant SKU.
+ */
+export async function getOutOfStockWaitingBySku(): Promise<Map<string, OutOfStockWaitingStats>> {
+  const stats = new Map<string, OutOfStockWaitingStats>();
+  for (const registration of await getOutOfStockRegistrations()) {
+    const row = stats.get(registration.sku) ?? { registrations: 0, waiting: 0 };
+    row.registrations++;
+    if (registration.waiting) row.waiting++;
+    stats.set(registration.sku, row);
+  }
   return stats;
 }
