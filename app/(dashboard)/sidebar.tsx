@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import clsx from 'clsx';
 import {
+  Award,
   Home,
   LineChart,
   Search,
@@ -120,6 +121,7 @@ function useNavGroups(t: ReturnType<typeof useTranslations<'nav'>>): NavGroup[] 
       icon: <Users2 className="h-4 w-4" />,
       items: [
         { href: '/customers', labelKey: 'customers', icon: <Users2 className="h-4 w-4" /> },
+        { href: '/loyalty', labelKey: 'loyalty', icon: <Award className="h-4 w-4" /> },
         { href: '/early-access', labelKey: 'earlyAccess', icon: <Mail className="h-4 w-4" /> },
       ],
     },

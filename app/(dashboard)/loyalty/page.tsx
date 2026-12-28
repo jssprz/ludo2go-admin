@@ -1,0 +1,44 @@
+import { listMembershipTiers, listPointsRules } from '@/lib/loyalty';
+import { LoyaltyManager } from './loyalty-manager';
+import type { MembershipTierRow, PointsRuleRow } from './loyalty-labels';
+
+export const metadata = {
+  title: 'Loyalty',
+  description: 'Manage membership tiers, points rules, points and redemptions',
+};
+
+export default async function LoyaltyPage() {
+  const [tiers, rules] = await Promise.all([listMembershipTiers(), listPointsRules()]);
+
+  const tierRows: MembershipTierRow[] = tiers.map((tier) => ({
+    id: tier.id,
+    code: tier.code,
+    name: tier.name,
+    benefits: Array.isArray(tier.benefits)
+      ? tier.benefits.filter((item): item is string => typeof item === 'string')
+      : [],
+    _count: tier._count,
+  }));
+
+  const ruleRows: PointsRuleRow[] = rules.map((rule) => ({
+    id: rule.id,
+    reason: rule.reason,
+    points: rule.points,
+    isActive: rule.isActive,
+    membershipTierId: rule.membershipTierId,
+    membershipTier: rule.membershipTier,
+  }));
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Loyalty</h1>
+        <p className="text-sm text-muted-foreground">
+          Membership tiers, points rules, and customer points and redemptions.
+        </p>
+      </div>
+
+      <LoyaltyManager tiers={tierRows} rules={ruleRows} />
+    </div>
+  );
+}
