@@ -33,7 +33,7 @@ type OrderLineInput = {
   };
 };
 
-function thumbnailUrl(links: MediaLink[] | undefined): string | null {
+export function thumbnailUrl(links: MediaLink[] | undefined): string | null {
   const link = links?.find((entry) => entry.role === 'primary') ?? links?.[0];
   return link?.media.thumbUrl ?? link?.media.url ?? null;
 }
@@ -68,12 +68,12 @@ const FOOTER_HTML = `<div style="margin-top: 32px; padding-top: 18px; border-top
   <p>Por favor, no respondas a este correo. Este buzón no está monitoreado.</p>
   <p>© {{year}} Jobys. Todos los derechos reservados.</p>
 </div>`;
-const FOOTER_TEXT = `Jobys protege tu seguridad y privacidad. Nunca te pediremos información personal, como contraseñas o números de tarjeta, por correo electrónico. Si recibes una solicitud de este tipo, no respondas.
+export const FOOTER_TEXT = `Jobys protege tu seguridad y privacidad. Nunca te pediremos información personal, como contraseñas o números de tarjeta, por correo electrónico. Si recibes una solicitud de este tipo, no respondas.
 
 Por favor, no respondas a este correo. Este buzón no está monitoreado.
 
 © {{year}} Jobys. Todos los derechos reservados.`;
-const wrap = (body: string) => `<div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937; max-width: 600px; margin: 0 auto; padding: 24px;">
+export const wrap = (body: string) => `<div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937; max-width: 600px; margin: 0 auto; padding: 24px;">
   <div style="padding-bottom: 20px; border-bottom: 1px solid #e5e7eb;"><img src="${LOGO}" alt="Jobys" width="130" style="display: block; width: 130px; max-width: 100%; height: auto;"></div>
   ${body}
   ${FOOTER_HTML}
@@ -119,7 +119,7 @@ function storefrontBaseUrl(): string {
 }
 
 /** Only https images are embedded, so a bad media URL never reaches the email. */
-function safeImageUrl(value: string | null | undefined): string | null {
+export function safeImageUrl(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);

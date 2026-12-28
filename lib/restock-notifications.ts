@@ -2,6 +2,44 @@ import { Resend } from 'resend';
 import { prisma } from '@jssprz/ludo2go-database';
 import { customerTemplateSender } from './customer-email-template';
 import { getOutOfStockRegistrations } from './out-of-stock-waiting';
+import {
+  FOOTER_TEXT,
+  IMAGE_MEDIA_LINKS,
+  productPageUrl,
+  safeImageUrl,
+  thumbnailUrl,
+  wrap,
+} from './order-engagement-email';
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function renderRestockEmail(item: { title: string; sku: string; slug: string; imageUrl: string | null }) {
+  const year = String(new Date().getFullYear());
+  const productUrl = productPageUrl({ slug: item.slug, sku: item.sku });
+  const imageUrl = safeImageUrl(item.imageUrl);
+  const html = wrap(`<p>¡Buenas noticias! <strong>${escapeHtml(item.title)}</strong> ya está disponible nuevamente en Jobys.</p>
+  <table role="presentation" style="border-collapse: collapse; margin: 16px 0;"><tr>
+    ${imageUrl ? `<td style="padding-right: 12px;"><a href="${escapeHtml(productUrl)}"><img src="${escapeHtml(imageUrl)}" alt="" width="96" height="96" style="display: block; width: 96px; height: 96px; object-fit: contain; border-radius: 6px;"></a></td>` : ''}
+    <td style="vertical-align: middle;"><a href="${escapeHtml(productUrl)}" style="font-weight: bold; color: #1f2937;">${escapeHtml(item.title)}</a></td>
+  </tr></table>
+  <p>Te avisamos porque lo tenías en tu lista de favoritos o te registraste para recibir aviso cuando volviera a estar en stock.</p>
+  <p>¡Que disfrutes tu próxima partida!<br>El equipo de Jobys 🧡</p>`).replace(/\{\{year\}\}/g, year);
+  const text = [
+    `¡Buenas noticias! ${item.title} ya está disponible nuevamente en Jobys.`,
+    '',
+    `Ver producto: ${productUrl}`,
+    '',
+    'Te avisamos porque lo tenías en tu lista de favoritos o te registraste para recibir aviso cuando volviera a estar en stock.',
+    '',
+    '¡Que disfrutes tu próxima partida!',
+    'El equipo de Jobys 🧡',
+    '',
+    FOOTER_TEXT.replace(/\{\{year\}\}/g, year),
+  ].join('\n');
+  return { html, text };
+}
 
 /** Sellable quantity per variant: sum of max(0, onHand - reserved) across locations. Missing variants count as 0. */
 export async function getAvailableByVariant(variantIds: string[]): Promise<Map<string, number>> {
@@ -42,7 +80,8 @@ export async function notifyRestockedVariants(previous: Map<string, number>): Pr
         id: true,
         sku: true,
         displayTitleShort: true,
-        product: { select: { name: true } },
+        mediaLinks: IMAGE_MEDIA_LINKS,
+        product: { select: { name: true, slug: true, mediaLinks: IMAGE_MEDIA_LINKS } },
       },
     });
     const wishlistItems = await prisma.wishlistItem.findMany({
@@ -74,16 +113,19 @@ export async function notifyRestockedVariants(previous: Map<string, number>): Pr
       const recipients = recipientsByVariant.get(variant.id);
       if (!recipients) continue;
       const title = [variant.product.name, variant.displayTitleShort].filter(Boolean).join(' - ');
+      const { html, text } = renderRestockEmail({
+        title,
+        sku: variant.sku,
+        slug: variant.product.slug,
+        imageUrl: thumbnailUrl(variant.mediaLinks) ?? thumbnailUrl(variant.product.mediaLinks),
+      });
       for (const to of Array.from(recipients.values())) {
         const { error } = await resend.emails.send({
           from,
           to,
           subject: `Jobys: ${title} vuelve a estar disponible`,
-          text: [
-            `¡Buenas noticias! ${title} ya está disponible nuevamente en Jobys.`,
-            '',
-            'Te avisamos porque lo tenías en tu lista de favoritos o te registraste para recibir aviso cuando volviera a estar en stock.',
-          ].join('\n'),
+          html,
+          text,
           tags: [{ name: 'type', value: 'product_restock' }],
         });
         if (error) console.error(`Restock email failed for ${variant.sku} to ${to}: ${error.message}`);
