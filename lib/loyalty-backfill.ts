@@ -5,6 +5,8 @@ import { calculateRulePoints, isMembershipActive, orderPointsBaseAmount, resolve
 const BATCH_SIZE = 500;
 // Reviews have no ledger relation, so the ledger note records the review id for idempotency.
 const REVIEW_NOTE_PREFIX = 'Backfill review ';
+// Votes are deduplicated by id in the note, like reviews. The author of the voted review earns the points.
+const VOTE_NOTE_PREFIX = 'Backfill review vote ';
 
 type PhaseCounts = { scanned: number; awarded: number; skipped: number; points: number };
 type PointsRuleRow = Awaited<ReturnType<typeof loadRules>>[number];
@@ -22,6 +24,7 @@ export type PointsBackfillResult = {
   dryRun: boolean;
   orders: PhaseCounts;
   reviews: PhaseCounts;
+  reviewVotes: PhaseCounts;
   socialPostsApproved: PhaseCounts;
   customersAwarded: number;
   awards: CustomerAward[];
@@ -33,7 +36,7 @@ function loadRules() {
   return prisma.pointsRule.findMany({
     where: {
       isActive: true,
-      reason: { in: ['order_purchase', 'review_created', 'social_post_approved'] },
+      reason: { in: ['order_purchase', 'review_created', 'review_voted', 'social_post_approved'] },
     },
   });
 }
@@ -85,15 +88,19 @@ async function runPhase<T extends { id: string }>(options: {
 
 // Awards points for activity that has no points entry yet, so it can run repeatedly (see the points-awards cron).
 // Tiers are resolved from each customer's current active membership, since past tiers are not stored. Per-amount rules only resolve for orders;
-// reviews and social posts have no base amount, so those rules are skipped unless they are fixed.
+// reviews, votes and social posts have no base amount, so those rules are skipped unless they are fixed.
 // Rerunning is safe: activity that already has an entry is excluded by each query, so each run only returns new awards.
 export async function backfillPoints(options: { dryRun: boolean; now?: Date }): Promise<PointsBackfillResult> {
   const now = options.now ?? new Date();
-  const [rules, memberships, existingReviewNotes] = await Promise.all([
+  const [rules, memberships, existingReviewNotes, existingVoteNotes] = await Promise.all([
     loadRules(),
     prisma.membership.findMany({ where: { active: true }, orderBy: { startsAt: 'desc' } }),
     prisma.pointsLedger.findMany({
       where: { reason: 'review_created', note: { startsWith: REVIEW_NOTE_PREFIX } },
+      select: { note: true },
+    }),
+    prisma.pointsLedger.findMany({
+      where: { reason: 'review_voted', note: { startsWith: VOTE_NOTE_PREFIX } },
       select: { note: true },
     }),
   ]);
@@ -106,6 +113,7 @@ export async function backfillPoints(options: { dryRun: boolean; now?: Date }): 
   }
   const tierOf = (customerId: string) => tierByCustomer.get(customerId) ?? null;
   const backfilledReviewIds = existingReviewNotes.map((row) => row.note!.slice(REVIEW_NOTE_PREFIX.length));
+  const backfilledVoteIds = existingVoteNotes.map((row) => row.note!.slice(VOTE_NOTE_PREFIX.length));
   const totals: AwardTotals = new Map();
 
   const orders = await runPhase({
@@ -155,6 +163,34 @@ export async function backfillPoints(options: { dryRun: boolean; now?: Date }): 
     },
   });
 
+  const reviewVotes = await runPhase({
+    dryRun: options.dryRun,
+    totals,
+    fetchBatch: (afterId) =>
+      prisma.reviewVote.findMany({
+        where: {
+          value: 1,
+          id: { notIn: backfilledVoteIds, ...(afterId ? { gt: afterId } : {}) },
+        },
+        select: { id: true, createdAt: true, review: { select: { customerId: true } } },
+        orderBy: { id: 'asc' },
+        take: BATCH_SIZE,
+      }),
+    toEntry: (vote) => {
+      const authorId = vote.review.customerId;
+      const points = pointsFor(rules, 'review_voted', tierOf(authorId));
+      return points
+        ? {
+            customerId: authorId,
+            amount: points,
+            reason: 'review_voted',
+            note: `${VOTE_NOTE_PREFIX}${vote.id}`,
+            createdAt: vote.createdAt,
+          }
+        : null;
+    },
+  });
+
   const socialPostsApproved = await runPhase({
     dryRun: options.dryRun,
     totals,
@@ -183,6 +219,7 @@ export async function backfillPoints(options: { dryRun: boolean; now?: Date }): 
     dryRun: options.dryRun,
     orders,
     reviews,
+    reviewVotes,
     socialPostsApproved,
     customersAwarded: awards.length,
     awards,

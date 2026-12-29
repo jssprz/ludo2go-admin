@@ -1,6 +1,7 @@
 export const POINTS_REASONS = [
   'order_purchase',
   'review_created',
+  'review_voted',
   'social_post_approved',
   'social_post_converted',
   'referral',
@@ -14,6 +15,7 @@ export type PointsReasonValue = (typeof POINTS_REASONS)[number];
 export const AUTOMATIC_POINTS_REASONS = [
   'order_purchase',
   'review_created',
+  'review_voted',
   'social_post_approved',
   'social_post_converted',
   'referral',

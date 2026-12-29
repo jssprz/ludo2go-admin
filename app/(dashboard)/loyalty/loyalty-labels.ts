@@ -3,6 +3,7 @@ import type { PointsCalculationValue, PointsReasonValue } from '@/lib/loyalty-ru
 export const REASON_LABELS: Record<PointsReasonValue, string> = {
   order_purchase: 'Order purchase',
   review_created: 'Review created',
+  review_voted: 'Review voted',
   social_post_approved: 'Social post approved',
   social_post_converted: 'Social post converted',
   referral: 'Referral',
