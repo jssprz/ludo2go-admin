@@ -4,10 +4,13 @@ import { prisma } from '@jssprz/ludo2go-database';
 import { Prisma, PointsReason } from '@prisma/client';
 import { buildCreateAuditFields, buildUpdateAuditFields } from './admin-audit';
 import {
+  calculateRulePoints,
   isAutomaticPointsReason,
   isMembershipActive,
   resolvePointsRule,
   validateRedemption,
+  validateRuleCalculation,
+  type PointsCalculationValue,
   type PointsReasonValue,
 } from './loyalty-rules';
 
@@ -80,6 +83,8 @@ export function listPointsRules() {
 export type PointsRuleInput = {
   reason: PointsReasonValue;
   points: number;
+  calculation: PointsCalculationValue;
+  amountStep: number | null;
   membershipTierId: string | null;
   isActive: boolean;
 };
@@ -89,6 +94,13 @@ export async function upsertPointsRule(input: PointsRuleInput, adminUserId: stri
   if (!isAutomaticPointsReason(input.reason)) {
     throw new LoyaltyError('Points rules can only be set for automatic reasons', 400);
   }
+  const calculationError = validateRuleCalculation(input.calculation, input.amountStep);
+  if (calculationError) throw new LoyaltyError(calculationError, 400);
+
+  const calculationFields = {
+    calculation: input.calculation,
+    amountStep: input.calculation === 'per_amount' ? input.amountStep : null,
+  };
   const existing = await prisma.pointsRule.findFirst({
     where: { reason: input.reason as PointsReason, membershipTierId: input.membershipTierId },
   });
@@ -99,6 +111,7 @@ export async function upsertPointsRule(input: PointsRuleInput, adminUserId: stri
         data: {
           points: input.points,
           isActive: input.isActive,
+          ...calculationFields,
           ...buildUpdateAuditFields(adminUserId),
         },
       });
@@ -109,6 +122,7 @@ export async function upsertPointsRule(input: PointsRuleInput, adminUserId: stri
         points: input.points,
         isActive: input.isActive,
         membershipTierId: input.membershipTierId,
+        ...calculationFields,
         ...buildCreateAuditFields(adminUserId),
       },
     });
@@ -219,6 +233,7 @@ export async function assignMembership(customerId: string, input: MembershipAssi
 export type AwardPointsInput = {
   reason: PointsReasonValue;
   amount?: number; // Required for manual awards; overrides the rule for automatic reasons.
+  baseAmount?: number; // Purchase value used by per-amount rules when no amount is given.
   note?: string | null;
 };
 
@@ -240,7 +255,10 @@ export async function awardPoints(customerId: string, input: AwardPointsInput, a
     ]);
     const rule = resolvePointsRule(rules, input.reason, tierId);
     if (!rule) throw new LoyaltyError('No active points rule applies to this customer; provide an amount', 400);
-    amount = rule.points;
+    amount = calculateRulePoints(rule, input.baseAmount) ?? undefined;
+    if (amount === undefined) {
+      throw new LoyaltyError('baseAmount is required for per-amount rules', 400);
+    }
   }
 
   if (!Number.isInteger(amount) || amount <= 0) {

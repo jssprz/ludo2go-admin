@@ -31,9 +31,13 @@ export async function POST(request: Request, { params }: RouteContext) {
       if (amount === null) {
         return NextResponse.json({ error: 'amount must be a positive integer' }, { status: 400 });
       }
+      const baseAmount = body.baseAmount === undefined || body.baseAmount === '' ? undefined : parsePositiveInteger(body.baseAmount);
+      if (baseAmount === null) {
+        return NextResponse.json({ error: 'baseAmount must be a positive integer' }, { status: 400 });
+      }
       const entry = await awardPoints(
         id,
-        { reason: body.reason as PointsReasonValue, amount, note },
+        { reason: body.reason as PointsReasonValue, amount, baseAmount, note },
         adminUserId
       );
       return NextResponse.json(entry, { status: 201 });

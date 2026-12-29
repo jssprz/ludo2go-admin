@@ -2,6 +2,7 @@ export const POINTS_REASONS = [
   'order_purchase',
   'review_created',
   'social_post_approved',
+  'social_post_converted',
   'referral',
   'manual_adjustment',
   'redemption',
@@ -14,15 +15,41 @@ export const AUTOMATIC_POINTS_REASONS = [
   'order_purchase',
   'review_created',
   'social_post_approved',
+  'social_post_converted',
   'referral',
 ] as const satisfies readonly PointsReasonValue[];
+
+export const POINTS_CALCULATIONS = ['fixed', 'per_amount'] as const;
+
+export type PointsCalculationValue = (typeof POINTS_CALCULATIONS)[number];
 
 export type PointsRuleLike = {
   reason: string;
   points: number;
+  calculation?: PointsCalculationValue;
+  amountStep?: number | null;
   membershipTierId: string | null;
   isActive: boolean;
 };
+
+export function isPointsCalculation(value: unknown): value is PointsCalculationValue {
+  return typeof value === 'string' && (POINTS_CALCULATIONS as readonly string[]).includes(value);
+}
+
+// `fixed` awards `points` flat; `per_amount` awards `points` for every `amountStep` of base amount.
+export function validateRuleCalculation(calculation: string, amountStep: number | null): string | null {
+  if (calculation === 'per_amount') {
+    return amountStep !== null && amountStep > 0 ? null : 'amountStep is required for per-amount rules';
+  }
+  return null;
+}
+
+// Returns null when a per-amount rule has no base amount to calculate from.
+export function calculateRulePoints(rule: PointsRuleLike, baseAmount: number | undefined): number | null {
+  if (rule.calculation !== 'per_amount') return rule.points;
+  if (baseAmount === undefined || !rule.amountStep) return null;
+  return Math.floor(baseAmount / rule.amountStep) * rule.points;
+}
 
 export type MembershipLike = {
   startsAt: Date;

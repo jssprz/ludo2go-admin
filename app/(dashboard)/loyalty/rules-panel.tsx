@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { AUTOMATIC_POINTS_REASONS, type PointsReasonValue } from '@/lib/loyalty-rules';
+import { AUTOMATIC_POINTS_REASONS, type PointsCalculationValue, type PointsReasonValue } from '@/lib/loyalty-rules';
 import { REASON_LABELS, readErrorMessage, type MembershipTierRow, type PointsRuleRow } from './loyalty-labels';
 
 const GLOBAL_TIER = '';
@@ -16,6 +16,8 @@ export function RulesPanel({ tiers, rules }: { tiers: MembershipTierRow[]; rules
   const [reason, setReason] = useState<PointsReasonValue>(AUTOMATIC_POINTS_REASONS[0]);
   const [tierId, setTierId] = useState(GLOBAL_TIER);
   const [points, setPoints] = useState('');
+  const [calculation, setCalculation] = useState<PointsCalculationValue>('fixed');
+  const [amountStep, setAmountStep] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -29,6 +31,8 @@ export function RulesPanel({ tiers, rules }: { tiers: MembershipTierRow[]; rules
       body: JSON.stringify({
         reason,
         points: Number(points),
+        calculation,
+        amountStep: calculation === 'per_amount' ? Number(amountStep) : null,
         membershipTierId: tierId || null,
         isActive,
       }),
@@ -39,6 +43,7 @@ export function RulesPanel({ tiers, rules }: { tiers: MembershipTierRow[]; rules
       return;
     }
     setPoints('');
+    setAmountStep('');
     router.refresh();
   };
 
@@ -54,6 +59,7 @@ export function RulesPanel({ tiers, rules }: { tiers: MembershipTierRow[]; rules
   };
 
   const pointsValid = /^\d+$/.test(points) && Number(points) >= 0;
+  const stepValid = calculation === 'fixed' || (/^\d+$/.test(amountStep) && Number(amountStep) > 0);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -64,6 +70,7 @@ export function RulesPanel({ tiers, rules }: { tiers: MembershipTierRow[]; rules
               <TableHead>Reason</TableHead>
               <TableHead>Tier</TableHead>
               <TableHead className="text-right">Points</TableHead>
+              <TableHead>Calculation</TableHead>
               <TableHead>Status</TableHead>
               <TableHead />
             </TableRow>
@@ -81,6 +88,9 @@ export function RulesPanel({ tiers, rules }: { tiers: MembershipTierRow[]; rules
                 <TableCell className="font-medium">{REASON_LABELS[rule.reason]}</TableCell>
                 <TableCell>{rule.membershipTier?.name ?? 'All customers'}</TableCell>
                 <TableCell className="text-right">{rule.points}</TableCell>
+                <TableCell>
+                  {rule.calculation === 'per_amount' ? `Per ${rule.amountStep} units` : 'Fixed'}
+                </TableCell>
                 <TableCell>{rule.isActive ? 'Active' : 'Inactive'}</TableCell>
                 <TableCell className="text-right">
                   <Button variant="ghost" size="sm" onClick={() => remove(rule)}>Delete</Button>
@@ -124,15 +134,33 @@ export function RulesPanel({ tiers, rules }: { tiers: MembershipTierRow[]; rules
           </select>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="rule-points">Points</Label>
+          <Label htmlFor="rule-points">{calculation === 'per_amount' ? 'Points per step' : 'Points'}</Label>
           <Input id="rule-points" inputMode="numeric" value={points} onChange={(e) => setPoints(e.target.value)} />
         </div>
+        <div className="space-y-2">
+          <Label htmlFor="rule-calculation">Calculation</Label>
+          <select
+            id="rule-calculation"
+            className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+            value={calculation}
+            onChange={(e) => setCalculation(e.target.value as PointsCalculationValue)}
+          >
+            <option value="fixed">Fixed points</option>
+            <option value="per_amount">Per amount step</option>
+          </select>
+        </div>
+        {calculation === 'per_amount' && (
+          <div className="space-y-2">
+            <Label htmlFor="rule-step">Amount step</Label>
+            <Input id="rule-step" inputMode="numeric" value={amountStep} onChange={(e) => setAmountStep(e.target.value)} />
+          </div>
+        )}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
           Active
         </label>
         {error && <p className="text-sm text-destructive">{error}</p>}
-        <Button onClick={save} disabled={saving || !pointsValid}>
+        <Button onClick={save} disabled={saving || !pointsValid || !stepValid}>
           {saving ? 'Saving...' : 'Save rule'}
         </Button>
       </div>

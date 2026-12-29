@@ -27,6 +27,8 @@ export default async function LoyaltyPage() {
     isActive: rule.isActive,
     membershipTierId: rule.membershipTierId,
     membershipTier: rule.membershipTier,
+    calculation: rule.calculation,
+    amountStep: rule.amountStep,
   }));
 
   return (

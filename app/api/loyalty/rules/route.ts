@@ -3,7 +3,13 @@ import { auth } from '@/lib/auth';
 import { getAdminUserIdFromSession } from '@/lib/admin-audit';
 import { listPointsRules, upsertPointsRule } from '@/lib/loyalty';
 import { loyaltyErrorResponse } from '@/lib/loyalty-http';
-import { isAutomaticPointsReason, parseNonNegativeInteger, type PointsReasonValue } from '@/lib/loyalty-rules';
+import {
+  isAutomaticPointsReason,
+  isPointsCalculation,
+  parsePositiveInteger,
+  parseNonNegativeInteger,
+  type PointsReasonValue,
+} from '@/lib/loyalty-rules';
 
 // GET /api/loyalty/rules
 export async function GET() {
@@ -40,10 +46,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'points must be a non-negative integer' }, { status: 400 });
     }
 
+    const calculation = body.calculation ?? 'fixed';
+    if (!isPointsCalculation(calculation)) {
+      return NextResponse.json({ error: "calculation must be 'fixed' or 'per_amount'" }, { status: 400 });
+    }
+    const amountStep = body.amountStep === undefined || body.amountStep === null
+      ? null
+      : parsePositiveInteger(body.amountStep);
+    if (calculation === 'per_amount' && amountStep === null) {
+      return NextResponse.json({ error: 'amountStep must be a positive integer for per-amount rules' }, { status: 400 });
+    }
+
     const rule = await upsertPointsRule(
       {
         reason: body.reason as PointsReasonValue,
         points,
+        calculation,
+        amountStep,
         membershipTierId,
         isActive: typeof body.isActive === 'boolean' ? body.isActive : true,
       },

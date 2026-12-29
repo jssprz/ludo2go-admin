@@ -54,6 +54,7 @@ export function CustomersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
   const [pointsType, setPointsType] = useState<'award' | 'redeem'>('award');
   const [reason, setReason] = useState<PointsReasonValue>(AWARD_REASONS[0]);
   const [amount, setAmount] = useState('');
+  const [baseAmount, setBaseAmount] = useState('');
   const [note, setNote] = useState('');
 
   const loadCustomer = async (customerId: string) => {
@@ -120,11 +121,18 @@ export function CustomersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
   const submitPoints = async () => {
     const body =
       pointsType === 'award'
-        ? { type: 'award', reason, amount: amount ? Number(amount) : undefined, note: note || undefined }
+        ? {
+            type: 'award',
+            reason,
+            amount: amount ? Number(amount) : undefined,
+            baseAmount: baseAmount ? Number(baseAmount) : undefined,
+            note: note || undefined,
+          }
         : { type: 'redeem', amount: Number(amount), note: note || undefined };
     const ok = await submit('/points', body, 'Failed to save points');
     if (ok) {
       setAmount('');
+      setBaseAmount('');
       setNote('');
     }
   };
@@ -243,6 +251,10 @@ export function CustomersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
                   Amount{pointsType === 'award' && reason !== 'manual_adjustment' ? ' (optional, defaults to the rule)' : ''}
                 </Label>
                 <Input id="points-amount" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="points-base">Base amount (for per-amount rules)</Label>
+                <Input id="points-base" inputMode="numeric" value={baseAmount} onChange={(e) => setBaseAmount(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="points-note">Note</Label>

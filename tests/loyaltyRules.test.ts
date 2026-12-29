@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  calculateRulePoints,
   isMembershipActive,
   parsePositiveInteger,
   resolvePointsRule,
   validateRedemption,
+  validateRuleCalculation,
 } from '../lib/loyalty-rules';
 
 test('resolvePointsRule prefers the active tier rule over the global rule', () => {
@@ -53,4 +55,18 @@ test('parsePositiveInteger accepts numeric strings and rejects invalid values', 
   assert.equal(parsePositiveInteger('1.5'), null);
   assert.equal(parsePositiveInteger(''), null);
   assert.equal(parsePositiveInteger(0), null);
+});
+
+test('calculateRulePoints scales per-amount rules by completed steps', () => {
+  const rule = { reason: 'order_purchase', points: 2, calculation: 'per_amount' as const, amountStep: 1000, membershipTierId: null, isActive: true };
+  assert.equal(calculateRulePoints(rule, 2999), 4);
+  assert.equal(calculateRulePoints(rule, undefined), null);
+  assert.equal(calculateRulePoints({ ...rule, calculation: 'fixed', amountStep: null }, undefined), 2);
+});
+
+test('validateRuleCalculation requires a positive step for per-amount rules', () => {
+  assert.notEqual(validateRuleCalculation('per_amount', null), null);
+  assert.notEqual(validateRuleCalculation('per_amount', 0), null);
+  assert.equal(validateRuleCalculation('per_amount', 500), null);
+  assert.equal(validateRuleCalculation('fixed', null), null);
 });
