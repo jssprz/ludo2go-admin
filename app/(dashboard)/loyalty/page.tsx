@@ -1,6 +1,7 @@
 import { listMembershipTiers, listPointsRules } from '@/lib/loyalty';
+import { listMembershipEvaluations } from '@/lib/loyalty-membership';
 import { LoyaltyManager } from './loyalty-manager';
-import type { MembershipTierRow, PointsRuleRow } from './loyalty-labels';
+import type { MembershipEvaluationRow, MembershipTierRow, PointsRuleRow } from './loyalty-labels';
 
 export const metadata = {
   title: 'Loyalty',
@@ -8,7 +9,11 @@ export const metadata = {
 };
 
 export default async function LoyaltyPage() {
-  const [tiers, rules] = await Promise.all([listMembershipTiers(), listPointsRules()]);
+  const [tiers, rules, evaluations] = await Promise.all([
+    listMembershipTiers(),
+    listPointsRules(),
+    listMembershipEvaluations(),
+  ]);
 
   const tierRows: MembershipTierRow[] = tiers.map((tier) => ({
     id: tier.id,
@@ -17,6 +22,13 @@ export default async function LoyaltyPage() {
     benefits: Array.isArray(tier.benefits)
       ? tier.benefits.filter((item): item is string => typeof item === 'string')
       : [],
+    rank: tier.rank,
+    percentileThreshold: tier.percentileThreshold,
+    minimumPoints: tier.minimumPoints,
+    validityDays: tier.validityDays,
+    isDefault: tier.isDefault,
+    isActive: tier.isActive,
+    thresholds: tier.thresholds,
     _count: tier._count,
   }));
 
@@ -40,7 +52,7 @@ export default async function LoyaltyPage() {
         </p>
       </div>
 
-      <LoyaltyManager tiers={tierRows} rules={ruleRows} />
+      <LoyaltyManager tiers={tierRows} rules={ruleRows} evaluations={evaluations} />
     </div>
   );
 }

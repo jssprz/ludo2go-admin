@@ -9,9 +9,36 @@ import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { readErrorMessage, type MembershipTierRow } from './loyalty-labels';
 
-type TierFormState = { id: string | null; code: string; name: string; benefits: string };
+type TierFormState = {
+  id: string | null;
+  code: string;
+  name: string;
+  benefits: string;
+  rank: string;
+  percentileThreshold: string;
+  minimumPoints: string;
+  validityDays: string;
+  isDefault: boolean;
+  isActive: boolean;
+};
 
-const emptyForm: TierFormState = { id: null, code: '', name: '', benefits: '' };
+const emptyForm: TierFormState = {
+  id: null,
+  code: '',
+  name: '',
+  benefits: '',
+  rank: '',
+  percentileThreshold: '',
+  minimumPoints: '0',
+  validityDays: '',
+  isDefault: false,
+  isActive: true,
+};
+
+const optionalNumber = (value: string) => (value.trim() === '' ? null : Number(value));
+
+const currentRequiredPoints = (tier: MembershipTierRow) =>
+  tier.thresholds.length > 0 ? tier.thresholds[0].requiredPoints : null;
 
 export function TiersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
   const router = useRouter();
@@ -21,7 +48,18 @@ export function TiersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
 
   const startEdit = (tier: MembershipTierRow) => {
     setError(null);
-    setForm({ id: tier.id, code: tier.code, name: tier.name, benefits: tier.benefits.join('\n') });
+    setForm({
+      id: tier.id,
+      code: tier.code,
+      name: tier.name,
+      benefits: tier.benefits.join('\n'),
+      rank: String(tier.rank),
+      percentileThreshold: tier.percentileThreshold === null ? '' : String(tier.percentileThreshold),
+      minimumPoints: String(tier.minimumPoints),
+      validityDays: tier.validityDays === null ? '' : String(tier.validityDays),
+      isDefault: tier.isDefault,
+      isActive: tier.isActive,
+    });
   };
 
   const save = async () => {
@@ -31,6 +69,12 @@ export function TiersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
       code: form.code,
       name: form.name,
       benefits: form.benefits.split('\n').map((line) => line.trim()).filter(Boolean),
+      rank: Number(form.rank),
+      percentileThreshold: optionalNumber(form.percentileThreshold),
+      minimumPoints: Number(form.minimumPoints),
+      validityDays: optionalNumber(form.validityDays),
+      isDefault: form.isDefault,
+      isActive: form.isActive,
     };
     const response = await fetch(form.id ? `/api/loyalty/tiers/${form.id}` : '/api/loyalty/tiers', {
       method: form.id ? 'PATCH' : 'POST',
@@ -63,8 +107,11 @@ export function TiersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Rank</TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Code</TableHead>
+              <TableHead className="text-right">Required points</TableHead>
+              <TableHead>Validity</TableHead>
               <TableHead>Benefits</TableHead>
               <TableHead className="text-right">Members</TableHead>
               <TableHead className="text-right">Rules</TableHead>
@@ -74,15 +121,24 @@ export function TiersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
           <TableBody>
             {tiers.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} className="text-center text-muted-foreground">
+                <TableCell colSpan={9} className="text-center text-muted-foreground">
                   No membership tiers yet.
                 </TableCell>
               </TableRow>
             )}
             {tiers.map((tier) => (
-              <TableRow key={tier.id}>
-                <TableCell className="font-medium">{tier.name}</TableCell>
+              <TableRow key={tier.id} className={tier.isActive ? undefined : 'opacity-60'}>
+                <TableCell>{tier.rank}</TableCell>
+                <TableCell className="font-medium">
+                  {tier.name}
+                  {tier.isDefault && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs">default</span>}
+                  {!tier.isActive && <span className="ml-2 text-xs text-muted-foreground">inactive</span>}
+                </TableCell>
                 <TableCell className="font-mono text-xs">{tier.code}</TableCell>
+                <TableCell className="text-right font-mono">{currentRequiredPoints(tier) ?? '—'}</TableCell>
+                <TableCell className="text-sm text-muted-foreground">
+                  {tier.validityDays ? `${tier.validityDays} days` : 'No expiry'}
+                </TableCell>
                 <TableCell className="text-sm text-muted-foreground">{tier.benefits.join(', ') || '—'}</TableCell>
                 <TableCell className="text-right">{tier._count.memberships}</TableCell>
                 <TableCell className="text-right">{tier._count.pointsRules}</TableCell>
@@ -98,26 +154,92 @@ export function TiersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
 
       <div className="space-y-4 rounded-md border p-4">
         <h2 className="font-semibold">{form.id ? 'Edit tier' : 'New tier'}</h2>
-        <div className="space-y-2">
-          <Label htmlFor="tier-name">Name</Label>
-          <Input id="tier-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-2">
+            <Label htmlFor="tier-name">Name</Label>
+            <Input id="tier-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="tier-code">Code</Label>
+            <Input id="tier-code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+          </div>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="tier-code">Code</Label>
-          <Input id="tier-code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-2">
+            <Label htmlFor="tier-rank">Rank (higher is better)</Label>
+            <Input
+              id="tier-rank"
+              inputMode="numeric"
+              value={form.rank}
+              onChange={(e) => setForm({ ...form, rank: e.target.value })}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="tier-percentile">Percentile (0–100, empty = none)</Label>
+            <Input
+              id="tier-percentile"
+              inputMode="numeric"
+              value={form.percentileThreshold}
+              onChange={(e) => setForm({ ...form, percentileThreshold: e.target.value })}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="tier-minimum">Minimum points</Label>
+            <Input
+              id="tier-minimum"
+              inputMode="numeric"
+              value={form.minimumPoints}
+              onChange={(e) => setForm({ ...form, minimumPoints: e.target.value })}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="tier-validity">Validity in days (empty = no expiry)</Label>
+            <Input
+              id="tier-validity"
+              inputMode="numeric"
+              value={form.validityDays}
+              onChange={(e) => setForm({ ...form, validityDays: e.target.value })}
+            />
+          </div>
         </div>
+        <div className="flex gap-4 text-sm">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={form.isDefault}
+              onChange={(e) => setForm({ ...form, isDefault: e.target.checked })}
+            />
+            Default tier
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={form.isActive}
+              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+            />
+            Active
+          </label>
+        </div>
+        {form.id && (
+          <p className="text-xs text-muted-foreground">
+            Required points are recalculated by the membership evaluation job; they are not edited here.
+          </p>
+        )}
         <div className="space-y-2">
           <Label htmlFor="tier-benefits">Benefits (one per line)</Label>
           <Textarea
             id="tier-benefits"
-            rows={5}
+            rows={4}
             value={form.benefits}
             onChange={(e) => setForm({ ...form, benefits: e.target.value })}
           />
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
         <div className="flex gap-2">
-          <Button onClick={save} disabled={saving || !form.code.trim() || !form.name.trim()}>
+          <Button
+            onClick={save}
+            disabled={saving || !form.code.trim() || !form.name.trim() || !/^\d+$/.test(form.rank)}
+          >
             {saving ? 'Saving...' : form.id ? 'Save changes' : 'Create tier'}
           </Button>
           {form.id && (

@@ -10,12 +10,59 @@ export const REASON_LABELS: Record<PointsReasonValue, string> = {
   redemption: 'Redemption',
 };
 
+export const MEMBERSHIP_REASON_LABELS: Record<string, string> = {
+  registration: 'Registration',
+  automatic_promotion: 'Promotion',
+  automatic_renewal: 'Renewal',
+  automatic_downgrade: 'Downgrade',
+  manual_assignment: 'Manual assignment',
+};
+
+export type MembershipTierThresholdRow = {
+  percentileThreshold: number | null;
+  percentilePoints: number;
+  minimumPoints: number;
+  requiredPoints: number;
+  validFrom: string | Date;
+};
+
 export type MembershipTierRow = {
   id: string;
   code: string;
   name: string;
   benefits: string[];
+  rank: number;
+  percentileThreshold: number | null;
+  minimumPoints: number;
+  validityDays: number | null;
+  isDefault: boolean;
+  isActive: boolean;
+  thresholds: MembershipTierThresholdRow[];
   _count: { memberships: number; pointsRules: number };
+};
+
+export type MembershipEvaluationRow = {
+  id: string;
+  createdAt: string | Date;
+  windowStartsAt: string | Date;
+  windowEndsAt: string | Date;
+  eligibleCustomerCount: number;
+  thresholds: {
+    percentileThreshold: number | null;
+    percentilePoints: number;
+    minimumPoints: number;
+    requiredPoints: number;
+    tier: { id: string; code: string; name: string; rank: number };
+  }[];
+};
+
+export type MembershipHistoryRow = {
+  id: string;
+  startsAt: string | Date;
+  endsAt: string | Date | null;
+  active: boolean;
+  assignmentReason: string;
+  tier: { id: string; name: string; code: string };
 };
 
 export type PointsRuleRow = {

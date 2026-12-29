@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { POINTS_REASONS, type PointsReasonValue } from '@/lib/loyalty-rules';
-import { REASON_LABELS, readErrorMessage, type MembershipTierRow } from './loyalty-labels';
+import { MEMBERSHIP_REASON_LABELS, REASON_LABELS, readErrorMessage, type MembershipTierRow } from './loyalty-labels';
 
 type CustomerResult = { id: string; email: string; firstName: string | null; lastName: string | null };
 
@@ -24,12 +24,14 @@ type MembershipEntry = {
   active: boolean;
   startsAt: string;
   endsAt: string | null;
+  assignmentReason: string;
   tier: { id: string; name: string; code: string };
 };
 
 type CustomerSummary = {
   customer: CustomerResult;
   balance: number;
+  qualifyingPoints: number;
   activeMembership: MembershipEntry | null;
   memberships: MembershipEntry[];
   ledger: LedgerEntry[];
@@ -183,9 +185,23 @@ export function CustomersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
               <p className="text-2xl font-bold">{summary.balance}</p>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Membership</p>
+              <p className="text-sm text-muted-foreground">Qualifying points (last 365 days)</p>
+              <p className="text-2xl font-bold">{summary.qualifyingPoints}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Membership level</p>
               <p className="font-medium">
                 {summary.activeMembership ? summary.activeMembership.tier.name : 'None'}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Membership expires</p>
+              <p className="font-medium">
+                {summary.activeMembership
+                  ? summary.activeMembership.endsAt
+                    ? new Date(summary.activeMembership.endsAt).toLocaleDateString()
+                    : 'No expiry'
+                  : '—'}
               </p>
             </div>
           </div>
@@ -276,12 +292,13 @@ export function CustomersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
                     <TableHead>Starts</TableHead>
                     <TableHead>Ends</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Reason</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {summary.memberships.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center text-muted-foreground">No memberships.</TableCell>
+                      <TableCell colSpan={5} className="text-center text-muted-foreground">No memberships.</TableCell>
                     </TableRow>
                   )}
                   {summary.memberships.map((membership) => (
@@ -291,6 +308,9 @@ export function CustomersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
                       <TableCell>{membership.endsAt ? new Date(membership.endsAt).toLocaleDateString() : '—'}</TableCell>
                       <TableCell>
                         {membership.id === summary.activeMembership?.id ? 'Active' : 'Ended'}
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {MEMBERSHIP_REASON_LABELS[membership.assignmentReason] ?? membership.assignmentReason}
                       </TableCell>
                     </TableRow>
                   ))}
