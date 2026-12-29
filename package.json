@@ -12,6 +12,7 @@
     "calculate-membership-thresholds": "tsx --env-file-if-exists=.env scripts/loyalty/calculate-membership-thresholds.ts",
     "evaluate-customer-memberships": "tsx --env-file-if-exists=.env scripts/loyalty/evaluate-customer-memberships.ts",
     "initialize-memberships": "tsx --env-file-if-exists=.env scripts/loyalty/initialize-memberships.ts",
+    "backfill-points": "tsx --env-file-if-exists=.env scripts/loyalty/backfill-points.ts",
     "prisma:generate": "prisma generate"
   },
   "dependencies": {

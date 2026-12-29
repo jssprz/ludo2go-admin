@@ -3,11 +3,17 @@ import assert from 'node:assert/strict';
 import {
   calculateRulePoints,
   isMembershipActive,
+  orderPointsBaseAmount,
   parsePositiveInteger,
   resolvePointsRule,
   validateRedemption,
   validateRuleCalculation,
 } from '../lib/loyalty-rules';
+
+test('orderPointsBaseAmount excludes the promo discount and never goes negative', () => {
+  assert.equal(orderPointsBaseAmount({ subtotal: 10000, promoDiscount: 2500 }), 7500);
+  assert.equal(orderPointsBaseAmount({ subtotal: 1000, promoDiscount: 3000 }), 0);
+});
 
 test('resolvePointsRule prefers the active tier rule over the global rule', () => {
   const rules = [

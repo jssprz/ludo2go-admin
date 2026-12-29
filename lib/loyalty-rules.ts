@@ -45,6 +45,11 @@ export function validateRuleCalculation(calculation: string, amountStep: number 
 }
 
 // Returns null when a per-amount rule has no base amount to calculate from.
+// Shipping and tax never earn points, and promo discounts reduce the base.
+export function orderPointsBaseAmount(order: { subtotal: number; promoDiscount: number }): number {
+  return Math.max(0, order.subtotal - order.promoDiscount);
+}
+
 export function calculateRulePoints(rule: PointsRuleLike, baseAmount: number | undefined): number | null {
   if (rule.calculation !== 'per_amount') return rule.points;
   if (baseAmount === undefined || !rule.amountStep) return null;
