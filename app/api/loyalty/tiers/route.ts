@@ -33,6 +33,8 @@ export async function POST(request: Request) {
 
     const tier = await createMembershipTier({
       benefits: [],
+      icon: null,
+      color: null,
       percentileThreshold: null,
       minimumPoints: 0,
       validityDays: null,

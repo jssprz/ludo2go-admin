@@ -36,6 +36,8 @@ function rethrowPrismaError(error: unknown, conflictMessage: string): never {
 export type MembershipTierInput = {
   code: string;
   name: string;
+  icon: string | null;
+  color: string | null;
   benefits: string[];
   rank: number;
   percentileThreshold: number | null;

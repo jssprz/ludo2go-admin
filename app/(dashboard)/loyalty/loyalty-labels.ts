@@ -31,6 +31,8 @@ export type MembershipTierRow = {
   id: string;
   code: string;
   name: string;
+  icon: string | null;
+  color: string | null;
   benefits: string[];
   rank: number;
   percentileThreshold: number | null;

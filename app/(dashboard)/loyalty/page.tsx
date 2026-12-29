@@ -19,6 +19,8 @@ export default async function LoyaltyPage() {
     id: tier.id,
     code: tier.code,
     name: tier.name,
+    icon: tier.icon,
+    color: tier.color,
     benefits: Array.isArray(tier.benefits)
       ? tier.benefits.filter((item): item is string => typeof item === 'string')
       : [],

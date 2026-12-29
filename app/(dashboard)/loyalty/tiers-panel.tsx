@@ -13,6 +13,8 @@ type TierFormState = {
   id: string | null;
   code: string;
   name: string;
+  icon: string;
+  color: string;
   benefits: string;
   rank: string;
   percentileThreshold: string;
@@ -26,6 +28,8 @@ const emptyForm: TierFormState = {
   id: null,
   code: '',
   name: '',
+  icon: '',
+  color: '',
   benefits: '',
   rank: '',
   percentileThreshold: '',
@@ -36,6 +40,9 @@ const emptyForm: TierFormState = {
 };
 
 const optionalNumber = (value: string) => (value.trim() === '' ? null : Number(value));
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+const isValidColor = (value: string) => value.trim() === '' || HEX_COLOR.test(value.trim());
 
 const currentRequiredPoints = (tier: MembershipTierRow) =>
   tier.thresholds.length > 0 ? tier.thresholds[0].requiredPoints : null;
@@ -52,6 +59,8 @@ export function TiersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
       id: tier.id,
       code: tier.code,
       name: tier.name,
+      icon: tier.icon ?? '',
+      color: tier.color ?? '',
       benefits: tier.benefits.join('\n'),
       rank: String(tier.rank),
       percentileThreshold: tier.percentileThreshold === null ? '' : String(tier.percentileThreshold),
@@ -68,6 +77,8 @@ export function TiersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
     const body = {
       code: form.code,
       name: form.name,
+      icon: form.icon.trim() || null,
+      color: form.color.trim() || null,
       benefits: form.benefits.split('\n').map((line) => line.trim()).filter(Boolean),
       rank: Number(form.rank),
       percentileThreshold: optionalNumber(form.percentileThreshold),
@@ -130,7 +141,17 @@ export function TiersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
               <TableRow key={tier.id} className={tier.isActive ? undefined : 'opacity-60'}>
                 <TableCell>{tier.rank}</TableCell>
                 <TableCell className="font-medium">
-                  {tier.name}
+                  <span className="inline-flex items-center gap-2">
+                    {tier.color && (
+                      <span
+                        aria-hidden
+                        className="inline-block h-3 w-3 rounded-full border"
+                        style={{ backgroundColor: tier.color }}
+                      />
+                    )}
+                    {tier.icon && <span>{tier.icon}</span>}
+                    {tier.name}
+                  </span>
                   {tier.isDefault && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs">default</span>}
                   {!tier.isActive && <span className="ml-2 text-xs text-muted-foreground">inactive</span>}
                 </TableCell>
@@ -202,6 +223,29 @@ export function TiersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
             />
           </div>
         </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-2">
+            <Label htmlFor="tier-icon">Icon (emoji or short text, optional)</Label>
+            <Input id="tier-icon" maxLength={50} value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="tier-color">Color (hex, optional)</Label>
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden
+                className="inline-block h-6 w-6 shrink-0 rounded border"
+                style={{ backgroundColor: isValidColor(form.color) && form.color.trim() ? form.color.trim() : 'transparent' }}
+              />
+              <Input
+                id="tier-color"
+                placeholder="#1E90FF"
+                value={form.color}
+                aria-invalid={!isValidColor(form.color)}
+                onChange={(e) => setForm({ ...form, color: e.target.value })}
+              />
+            </div>
+          </div>
+        </div>
         <div className="flex gap-4 text-sm">
           <label className="flex items-center gap-2">
             <input
@@ -238,7 +282,7 @@ export function TiersPanel({ tiers }: { tiers: MembershipTierRow[] }) {
         <div className="flex gap-2">
           <Button
             onClick={save}
-            disabled={saving || !form.code.trim() || !form.name.trim() || !/^\d+$/.test(form.rank)}
+            disabled={saving || !form.code.trim() || !form.name.trim() || !/^\d+$/.test(form.rank) || !isValidColor(form.color)}
           >
             {saving ? 'Saving...' : form.id ? 'Save changes' : 'Create tier'}
           </Button>
