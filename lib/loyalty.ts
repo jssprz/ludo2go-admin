@@ -276,6 +276,7 @@ export type AwardPointsInput = {
   amount?: number; // Required for manual awards; overrides the rule for automatic reasons.
   baseAmount?: number; // Purchase value used by per-amount rules when no amount is given.
   note?: string | null;
+  socialPostId?: string | null;
 };
 
 // Awards points for an automatic reason using the customer's rule when no amount is given.
@@ -315,6 +316,7 @@ export async function awardPoints(customerId: string, input: AwardPointsInput, a
       amount,
       reason: input.reason as PointsReason,
       note: input.note?.trim() || null,
+      socialPostId: input.socialPostId ?? null,
       createdByAdminUserId: adminUserId,
     },
   });

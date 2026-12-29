@@ -44,6 +44,7 @@ import {
   Pin,
   PinOff,
   BadgePercent,
+  MessageSquare,
 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useSidebar } from './sidebar-context';
@@ -122,6 +123,7 @@ function useNavGroups(t: ReturnType<typeof useTranslations<'nav'>>): NavGroup[] 
       items: [
         { href: '/customers', labelKey: 'customers', icon: <Users2 className="h-4 w-4" /> },
         { href: '/loyalty', labelKey: 'loyalty', icon: <Award className="h-4 w-4" /> },
+        { href: '/social-posts', labelKey: 'socialPosts', icon: <MessageSquare className="h-4 w-4" /> },
         { href: '/early-access', labelKey: 'earlyAccess', icon: <Mail className="h-4 w-4" /> },
       ],
     },
