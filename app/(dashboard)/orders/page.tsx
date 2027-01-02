@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
 import { OrdersTable } from './orders-table';
 import { getOrderProfits } from '@/lib/order-profit-data';
+import { summarizeDeliveredOrdersByMonth } from '@/lib/delivered-orders-summary';
+import { DeliveredOrdersChart } from './delivered-orders-chart';
 
 export default async function OrdersPage() {
   const orders = await prisma.order.findMany({
@@ -95,6 +97,8 @@ export default async function OrdersPage() {
           </Button>
         </div>
       </div>
+
+      <DeliveredOrdersChart months={summarizeDeliveredOrdersByMonth(tableOrders)} />
 
       <OrdersTable orders={tableOrders} />
     </div>
